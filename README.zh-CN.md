@@ -17,7 +17,7 @@ Nivik 是一个 AI 原生图表工作台，建立在一个简单的理念之上�
 Nivik 没有把 AI 调用直接耦合在 UI 组件里，而是将 Web 产品层、Node.js Agent Runtime 与同构 Agent Core 分开。共享的 Zod 协议会验证跨越每一层边界的请求和流式事件。
 
 > [!IMPORTANT]
-> Nivik 目前处于早期开发阶段。UI 外壳、流式协议、Harness 内核、Node.js Runtime 和端到端模拟生成流程已经实现。真实模型提供商、标准图表 IR、持久化、布局引擎和渲染器适配器仍在开发中。
+> 画布使用已配置的模型生成和编辑图表。可在设置的 AI 页面保存模型、接口地址和 API Key。
 
 
 
@@ -28,7 +28,7 @@ Nivik 没有把 AI 调用直接耦合在 UI 组件里，而是将 Web 产品层�
 - **Runtime 隔离**——Next.js 负责产品层；独立的 Hono 服务负责长时间 Agent 执行、取消操作以及后续的模型代理。
 - **契约优先通信**——`RunRequest`、`RunEvent`、Runtime 响应和错误码只有一个 Zod 真相来源。
 - **Harness Engineering**——阶段预算、超时、取消、可恢复重试、用量统计和敏感信息脱敏都位于 Agent Core。
-- **弹性的开发流程**——Runtime 不可用时，Web 应用可以回退到本地草图，不会让画布完全阻塞。
+- **浏览器内生成**——画布可在 Web Worker 中运行 Agent，调用用户在设置里保存的模型和密钥。
 - **完整的产品外壳**——图表库、模板、集成、设置和画布路由共用一套可复用组件系统。
 
 
@@ -41,7 +41,7 @@ flowchart LR
     W -- "RunRequest / HTTP" --> R["apps/agent<br/>Node.js Agent Runtime"]
     R -- "RunEvent / NDJSON" --> W
     R --> A["packages/agent<br/>同构 Agent Core"]
-    W -. "本地草图回退" .-> A
+    W -- "浏览器模型 / Web Worker" --> A
     P["packages/protocol<br/>Zod 契约"] --- W
     P --- R
     P --- A
@@ -53,7 +53,7 @@ flowchart LR
 
 1. `apps/web` 负责导航、本地产品状态、设置以及流式 UI 更新。
 2. `apps/agent` 暴露 HTTP Runtime，管理运行生命周期和 CORS，并承载 Agent Core。
-3. `packages/agent` 不依赖 Node.js 和 DOM 全局对象，因此同一套核心未来可以运行在浏览器 Worker 中。
+3. `packages/agent` 不依赖 Node.js 和 DOM 全局对象，服务端和浏览器 Worker 共用同一套核心。
 4. `packages/protocol` 是所有层共同使用的边界契约。
 
 
@@ -133,11 +133,12 @@ pnpm dev:agent
 
 | 环境变量                          | 使用方     | 默认值                     | 用途                         |
 | ----------------------------- | ------- | ----------------------- | -------------------------- |
-| `NEXT_PUBLIC_NIVIK_AGENT_URL` | Web     | `http://localhost:3400` | 构建时写入的 Agent Runtime 基础地址。 |
+| `NEXT_PUBLIC_NIVIK_AGENT_URL` | Web     | — | 由部署者在构建时指定的可选 Runtime 地址。 |
 | `NIVIK_AGENT_HOST`            | Runtime | `127.0.0.1`             | Runtime 监听地址。              |
 | `NIVIK_AGENT_PORT`            | Runtime | `3400`                  | Runtime HTTP 端口。           |
 | `NIVIK_WEB_ORIGIN`            | Runtime | `http://localhost:3000` | 以逗号分隔的 CORS 白名单。           |
-| `NIVIK_MOCK_PACE_MS`          | Runtime | `350`                   | 开发阶段各个模拟事件之间的延迟。           |
+| `NIVIK_MODEL` / `NIVIK_API_KEY` | Runtime | — | 服务端生成所用的模型 ID 和密钥。 |
+| `NIVIK_MODEL_BASE_URL` | Runtime | `https://api.openai.com/v1` | 服务端模型的 OpenAI 兼容接口。 |
 
 
 
@@ -162,7 +163,7 @@ pnpm dev:agent
 - 通过 `AgentDeps` 进行**宿主能力依赖注入**。
 - **验证所有边界**：格式错误的请求和流式事件会在协议边界失败。
 - **确定性终止**：Pipeline 先发出用量事件，然后只发出一个终止事件。
-- **密钥本地优先**：当前产品设置流程不会持久化模型提供商密钥。
+- **密钥本地优先**：设置页默认将模型密钥加密保存在当前浏览器的本地数据库。密钥安全设置支持仅在本标签页临时使用，导出文件不含密钥。
 - 使用 pnpm workspace 管理小而明确的依赖关系。
 
 
@@ -198,7 +199,7 @@ Hook 会拒绝：
 
 ## 项目状态
 
-Phase 0 正在进行中。React 产品外壳与三层 Runtime 架构已经可以运行，包括从画布到 Node.js Runtime 再返回画布的端到端流式模拟运行。在 IR 和模型提供商集成完成之前，图表生成仍然使用模拟 Action。
+画布使用已配置的模型生成和编辑图表。可在设置的 AI 页面保存模型、接口地址和 API Key。
 
 ## 许可证
 

@@ -27,7 +27,7 @@ Nivik is an AI-native diagramming workspace built around a simple idea: describe
 Instead of coupling AI calls directly to UI components, Nivik separates the product experience, the Node.js agent runtime, and the isomorphic agent core. A shared Zod protocol keeps requests and streamed events validated across every boundary.
 
 > [!IMPORTANT]
-> Nivik is in early development. The UI shell, streaming protocol, harness kernel, Node.js runtime, and end-to-end mock generation flow are implemented. Real model providers, the canonical diagram IR, persistence, layout, and renderer adapters are still being built.
+> The canvas generates and edits diagrams with your configured model. Set the provider, endpoint, model and API key in Settings → AI.
 
 ## Highlights
 
@@ -36,7 +36,7 @@ Instead of coupling AI calls directly to UI components, Nivik separates the prod
 - **Runtime isolation** — Next.js owns the product layer; a dedicated Hono service owns long-running agent execution, cancellation, and future provider proxying.
 - **Contract-first communication** — `RunRequest`, `RunEvent`, runtime responses, and error codes have one Zod source of truth.
 - **Harness engineering** — stage budgets, timeouts, cancellation, recoverable retries, usage accounting, and secret redaction live in the agent core.
-- **Resilient development flow** — when the runtime is unavailable, the web app can fall back to a local sketch instead of blocking the canvas.
+- **Browser generation** — the canvas can run the agent in a Web Worker with the model and API key saved in Settings.
 - **Product-ready shell** — diagram library, templates, integrations, settings, and canvas routes share a reusable component system.
 
 ## Architecture
@@ -47,7 +47,7 @@ flowchart LR
     W -- "RunRequest / HTTP" --> R["apps/agent<br/>Node.js Agent Runtime"]
     R -- "RunEvent / NDJSON" --> W
     R --> A["packages/agent<br/>Isomorphic agent core"]
-    W -. "local sketch fallback" .-> A
+    W -- "browser model / Web Worker" --> A
     P["packages/protocol<br/>Zod contracts"] --- W
     P --- R
     P --- A
@@ -57,7 +57,7 @@ The dependency direction is intentionally narrow:
 
 1. `apps/web` handles navigation, local product state, settings, and streamed UI updates.
 2. `apps/agent` exposes the HTTP runtime, owns run lifecycle and CORS, and hosts the agent core.
-3. `packages/agent` stays independent of Node.js and DOM globals so the same core can later run in a browser Worker.
+3. `packages/agent` stays independent of Node.js and DOM globals so the server and browser Worker can run the same core.
 4. `packages/protocol` is the shared boundary contract used by every layer.
 
 ## Repository map
@@ -120,11 +120,12 @@ pnpm dev:agent
 
 | Variable | Used by | Default | Purpose |
 | --- | --- | --- | --- |
-| `NEXT_PUBLIC_NIVIK_AGENT_URL` | Web | `http://localhost:3400` | Agent Runtime base URL embedded at build time. |
+| `NEXT_PUBLIC_NIVIK_AGENT_URL` | Web | — | Optional Runtime URL set by the deployer at build time. |
 | `NIVIK_AGENT_HOST` | Runtime | `127.0.0.1` | Runtime bind address. |
 | `NIVIK_AGENT_PORT` | Runtime | `3400` | Runtime HTTP port. |
 | `NIVIK_WEB_ORIGIN` | Runtime | `http://localhost:3000` | Comma-separated CORS allow-list. |
-| `NIVIK_MOCK_PACE_MS` | Runtime | `350` | Delay between scripted mock events during development. |
+| `NIVIK_MODEL` / `NIVIK_API_KEY` | Runtime | — | Model ID and API key for server-side generation. |
+| `NIVIK_MODEL_BASE_URL` | Runtime | `https://api.openai.com/v1` | OpenAI-compatible model endpoint for the server. |
 
 ## Runtime API
 
@@ -142,7 +143,7 @@ pnpm dev:agent
 - **Host access by dependency injection** through `AgentDeps`.
 - **Validated boundaries**: malformed requests and streamed events fail at the protocol edge.
 - **Deterministic termination**: a pipeline emits usage followed by exactly one terminal event.
-- **Local-first secrets**: provider keys are not persisted by the current product settings flow.
+- **Local-first secrets**: Settings saves model keys in this browser’s encrypted vault by default. Temporary tab-only storage is available under Key security. Exports omit secrets.
 - **Small, explicit dependencies** managed as a pnpm workspace.
 
 ## Repository policy
@@ -174,7 +175,7 @@ The same identity, message, and path policy is checked again before push. Rules 
 
 ## Project status
 
-Phase 0 is in progress. The React product shell and the three-layer runtime architecture are operational, including an end-to-end streamed mock run from the canvas to the Node.js runtime and back. Diagram generation still uses mock actions until the IR and provider integrations land.
+The canvas generates and edits diagrams with your configured model. Set the provider, endpoint, model and API key in Settings → AI.
 
 ## License
 

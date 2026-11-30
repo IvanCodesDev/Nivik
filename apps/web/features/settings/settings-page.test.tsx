@@ -77,7 +77,12 @@ describe('SettingsPage — key storage (spec 06 §6.1)', () => {
       keyStore: memoryKeyStore(),
     });
     setVault(vault);
-    const saved = { ...DEFAULT_SETTINGS, providers: [provider], defaultModel: 'p1' };
+    const saved = {
+      ...DEFAULT_SETTINGS,
+      keyStorage: 'session' as const,
+      providers: [provider],
+      defaultModel: 'p1',
+    };
     useSettingsStore.setState({ saved, draft: saved, hydrated: true });
     useProviderKeys.getState().hydrate({ p1: ['sk', 'deepseek', 'abcdefghijklmnop'].join('-') });
   });
@@ -103,7 +108,7 @@ describe('SettingsPage — key storage (spec 06 §6.1)', () => {
     useSettingsStore.getState().update({ keyStorage: 'device' });
     await user.click(screen.getByRole('button', { name: 'Save changes' }));
 
-    expect(useSettingsStore.getState().saved.keyStorage).toBe('device');
+    await waitFor(() => expect(useSettingsStore.getState().saved.keyStorage).toBe('device'));
     await waitFor(async () => expect(await vault.list()).toEqual(['p1']));
     expect(await vault.get('p1')).toBe(useProviderKeys.getState().keys.p1);
     expect(screen.getByText('Key on this device')).toBeDefined();
@@ -119,7 +124,7 @@ describe('SettingsPage — key storage (spec 06 §6.1)', () => {
     useSettingsStore.getState().update({ keyStorage: 'session' });
     await user.click(screen.getByRole('button', { name: 'Save changes' }));
 
-    expect(useSettingsStore.getState().saved.keyStorage).toBe('session');
+    await waitFor(() => expect(useSettingsStore.getState().saved.keyStorage).toBe('session'));
     await waitFor(async () => expect(await vault.list()).toEqual([]));
     expect(useProviderKeys.getState().keys.p1).toBeDefined();
   });

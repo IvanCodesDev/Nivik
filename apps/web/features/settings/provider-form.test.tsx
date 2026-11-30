@@ -95,8 +95,9 @@ describe('ProviderForm — Test Connection (spec 05 §9.3, 07 §4)', () => {
     expect(screen.getByText('Response time 412 ms')).toBeDefined();
 
     await user.click(screen.getByRole('button', { name: 'Save model' }));
-    expect(onDone).toHaveBeenCalledTimes(1);
-    const [provider] = useSettingsStore.getState().draft.providers;
+    await waitFor(() => expect(onDone).toHaveBeenCalledTimes(1));
+    const [provider] = useSettingsStore.getState().saved.providers;
+    expect(useSettingsStore.getState().saved.defaultModel).toBe(provider?.id);
     expect(provider).toMatchObject({
       // No preset was picked, so the display name is suggested from the host.
       name: 'api.deepseek.com',

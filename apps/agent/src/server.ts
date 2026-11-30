@@ -1,5 +1,7 @@
 import { serve } from '@hono/node-server';
-import { createDefaultDeps, createMockAgent } from '@nivik/agent';
+import { createDefaultDeps, createLoopAgent } from '@nivik/agent';
+import { createModelResolver } from '@nivik/agent/providers';
+import { ProviderConfigSchema } from '@nivik/protocol';
 import { createApp } from './app';
 import { loadConfig } from './config';
 
@@ -10,19 +12,34 @@ const log = (message: string, data?: Record<string, unknown>) => {
   console.log(`[agent-runtime] ${message}${suffix}`);
 };
 
-// The scripted mock agent stands in until the provider-backed stages land (roadmap 1.5–1.7).
-const agent = createMockAgent(
-  createDefaultDeps({
-    log: (level, message, data) => {
-      if (level === 'debug') return;
-      log(`${level}: ${message}`, data);
-    },
-  }),
-  { paceMs: config.mockPaceMs },
-);
+// A self-hosted runtime may supply its own OpenAI-compatible provider.
+const model = process.env.NIVIK_MODEL;
+const key = process.env.NIVIK_API_KEY;
+const agent =
+  model && key
+    ? createLoopAgent(
+        createDefaultDeps({
+          model: createModelResolver({
+            providers: [
+              ProviderConfigSchema.parse({
+                id: 'runtime',
+                name: 'Runtime',
+                model,
+                kind: 'openai-compatible',
+                baseUrl: process.env.NIVIK_MODEL_BASE_URL || 'https://api.openai.com/v1',
+                transport: 'direct',
+              }),
+            ],
+            keys: { runtime: key },
+            ref: 'auto',
+            runtimeUrl: null,
+          }),
+        }),
+      )
+    : undefined;
 
 const { app, registry } = createApp({
-  agent,
+  ...(agent ? { agent } : {}),
   webOrigins: config.webOrigins,
   version: config.version,
   proxyAllowLocalhost: config.proxyAllowLocalhost,
@@ -32,7 +49,7 @@ const { app, registry } = createApp({
 const server = serve({ fetch: app.fetch, hostname: config.host, port: config.port }, (info) => {
   log(`listening on http://${info.address}:${info.port}`, {
     webOrigins: config.webOrigins,
-    agent: 'mock',
+    agent: agent ? 'model' : 'proxy-only',
     proxyAllowLocalhost: config.proxyAllowLocalhost,
   });
 });

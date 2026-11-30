@@ -4,6 +4,7 @@ import type { SecretRecord } from './records';
 /** Where the non-extractable device key lives between sessions. */
 export interface DeviceKeyStore {
   load(): Promise<CryptoKey | null>;
+  /** Install the key if another tab has not already created one. */
   save(key: CryptoKey): Promise<void>;
   clear(): Promise<void>;
 }
@@ -18,7 +19,12 @@ export function settingsKeyStore(db: NivikDB): DeviceKeyStore {
       return record && isCryptoKey(record.value) ? record.value : null;
     },
     async save(key) {
-      await db.settings.put({ key: DEVICE_KEY_SETTING, value: key, updatedAt: Date.now() });
+      await db.transaction('rw', db.settings, async () => {
+        const existing = await db.settings.get(DEVICE_KEY_SETTING);
+        if (!isCryptoKey(existing?.value)) {
+          await db.settings.put({ key: DEVICE_KEY_SETTING, value: key, updatedAt: Date.now() });
+        }
+      });
     },
     async clear() {
       await db.settings.delete(DEVICE_KEY_SETTING);
@@ -50,7 +56,7 @@ export class SecretVault {
   readonly #keyStore: DeviceKeyStore;
   readonly #crypto: Crypto;
   readonly #now: () => number;
-  #key: Promise<CryptoKey> | null = null;
+  #pendingKey: Promise<CryptoKey> | null = null;
 
   constructor(db: NivikDB, deps: SecretVaultDeps = {}) {
     this.#db = db;
@@ -104,11 +110,11 @@ export class SecretVault {
   async clear(): Promise<void> {
     await this.#db.secrets.clear();
     await this.#keyStore.clear();
-    this.#key = null;
+    this.#pendingKey = null;
   }
 
   #deviceKey(): Promise<CryptoKey> {
-    this.#key ??= (async () => {
+    this.#pendingKey ??= (async () => {
       const existing = await this.#keyStore.load();
       if (existing) return existing;
       const created = await this.#crypto.subtle.generateKey(
@@ -117,11 +123,10 @@ export class SecretVault {
         ['encrypt', 'decrypt'],
       );
       await this.#keyStore.save(created);
-      return created;
-    })().catch((error: unknown) => {
-      this.#key = null;
-      throw error;
+      return (await this.#keyStore.load()) ?? created;
+    })().finally(() => {
+      this.#pendingKey = null;
     });
-    return this.#key;
+    return this.#pendingKey;
   }
 }

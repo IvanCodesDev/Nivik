@@ -3,8 +3,6 @@ export interface RuntimeConfig {
   port: number;
   /** Origins allowed to call the runtime (CORS). `/healthz` is always open. */
   webOrigins: string[];
-  /** Delay between scripted mock events so the UI shows stage transitions during development. */
-  mockPaceMs: number;
   /**
    * Spec 06 §6.2: may the LLM proxy forward to loopback upstreams (self-hosted models)? On outside
    * production; `NIVIK_PROXY_ALLOW_LOCAL=1` turns it on for a production deployment that wants it.
@@ -21,7 +19,6 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): RuntimeConfig 
       .split(',')
       .map((origin) => origin.trim())
       .filter(Boolean),
-    mockPaceMs: parseNonNegative(env.NIVIK_MOCK_PACE_MS, 350),
     proxyAllowLocalhost: env.NIVIK_PROXY_ALLOW_LOCAL
       ? env.NIVIK_PROXY_ALLOW_LOCAL === '1' || env.NIVIK_PROXY_ALLOW_LOCAL === 'true'
       : env.NODE_ENV !== 'production',
@@ -32,9 +29,4 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): RuntimeConfig 
 function parsePort(raw: string | undefined, fallback: number): number {
   const value = Number(raw);
   return Number.isInteger(value) && value > 0 && value < 65_536 ? value : fallback;
-}
-
-function parseNonNegative(raw: string | undefined, fallback: number): number {
-  const value = Number(raw);
-  return Number.isFinite(value) && value >= 0 ? value : fallback;
 }

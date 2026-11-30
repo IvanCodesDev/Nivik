@@ -242,18 +242,6 @@
   width: 100%;
 }
 
-/* Input + trailing button sharing one control slot. */
-.inlineControl {
-  display: flex;
-  gap: 8px;
-  width: 100%;
-}
-
-.inlineControl > :global(.nv-input) {
-  flex: 1;
-  min-width: 0;
-}
-
 .quietNote {
   margin: 0;
   padding: 16px 0 22px;

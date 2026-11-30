@@ -35,9 +35,10 @@ export async function persistKey(
   key: string,
   mode: KeyStorage,
   store: SecretVault = getVault(),
+  endpoint?: string,
 ): Promise<void> {
-  useProviderKeys.getState().setKey(id, key);
   if (mode === 'device') await store.put(id, key);
+  useProviderKeys.getState().setKey(id, key, endpoint);
 }
 
 /** Forgets a key everywhere, whatever the mode (a stale vault entry must not resurface later). */

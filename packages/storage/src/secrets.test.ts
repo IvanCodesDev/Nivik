@@ -56,6 +56,19 @@ describe('SecretVault (spec 06 §6.1 device mode)', () => {
     expect(await vault.get('a')).toBeNull();
   });
 
+  it('an open tab can read and update keys after another tab resets device storage', async () => {
+    const db = freshDb();
+    const keyStore = memoryKeyStore();
+    const first = new SecretVault(db, { keyStore });
+    const second = new SecretVault(db, { keyStore });
+    await first.put('p1', 'original');
+    await second.clear();
+    await second.put('p1', 'replacement');
+    expect(await first.get('p1')).toBe('replacement');
+    await first.put('p1', 'updated');
+    expect(await second.get('p1')).toBe('updated');
+  });
+
   it('clear wipes the records and the device key', async () => {
     const db = freshDb();
     const keyStore = memoryKeyStore();

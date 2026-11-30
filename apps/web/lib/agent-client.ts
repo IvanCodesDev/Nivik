@@ -17,14 +17,15 @@ import { type WorkerOutbound, WorkerOutboundSchema } from '@/lib/agent-worker-pr
 import { agentBootstrap } from '@/lib/providers';
 import type { Settings } from '@/lib/stores/settings-store';
 
-/**
- * Runtime URL baked in at build time (`NEXT_PUBLIC_NIVIK_AGENT_URL`), or null: with nothing
- * configured in Settings either, the agent runs in local mode (a Worker in this tab).
- */
-export const BUILD_RUNTIME_URL: string | null = process.env.NEXT_PUBLIC_NIVIK_AGENT_URL || null;
+const BUILD_RUNTIME_URL: string | null = process.env.NEXT_PUBLIC_NIVIK_AGENT_URL || null;
 
 /** Where `HttpAgentClient` points when constructed without a URL (development convenience). */
 export const DEFAULT_AGENT_RUNTIME_URL = BUILD_RUNTIME_URL ?? 'http://localhost:3400';
+
+/** Honor addresses saved by earlier versions, then use the deployment configuration. */
+export function resolveRuntimeUrl(settings: Pick<Settings, 'agentRuntimeUrl'>): string | null {
+  return settings.agentRuntimeUrl.trim() || BUILD_RUNTIME_URL;
+}
 
 export interface StartRunOptions {
   signal?: AbortSignal;
@@ -254,8 +255,7 @@ export function resolveAgentClient(
   settings: Pick<Settings, 'agentRuntimeUrl' | 'providers' | 'defaultModel' | 'fastModel'>,
   keys: Record<string, string>,
 ): AgentClient {
-  const configured = settings.agentRuntimeUrl.trim();
-  const runtimeUrl = configured || BUILD_RUNTIME_URL;
+  const runtimeUrl = resolveRuntimeUrl(settings);
   if (runtimeUrl) return new HttpAgentClient(runtimeUrl);
   // No key to drive a model with: the scripted sketch agent keeps the canvas usable (spec 07 §1.1).
   if (typeof Worker !== 'undefined' && hasUsableProvider(settings, keys)) {

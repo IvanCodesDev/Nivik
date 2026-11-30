@@ -106,7 +106,7 @@ export interface Settings {
   defaultModel: string | null;
   /** `ProviderConfig.id` the plan stage prefers (spec 05 §9.5 `fast`), or null to use the default. */
   fastModel: string | null;
-  /** Base URL of the Agent Runtime (`apps/agent`); empty = local mode (the agent runs in a Worker). */
+  /** Runtime override saved by older versions. When empty, use the deployment configuration. */
   agentRuntimeUrl: string;
   keyStorage: KeyStorage;
   // Canvas & Appearance
@@ -134,7 +134,7 @@ export const DEFAULT_SETTINGS: Settings = {
   defaultModel: null,
   fastModel: null,
   agentRuntimeUrl: '',
-  keyStorage: 'session',
+  keyStorage: 'device',
   canvasPattern: 'dots',
   gridSize: '24',
   canvasBackground: 'soft',
@@ -372,7 +372,8 @@ export function selectIsDirty(state: Pick<SettingsState, 'saved' | 'draft'>): bo
  */
 interface ProviderKeysState {
   keys: Record<string, string>;
-  setKey: (id: string, key: string) => void;
+  endpoints: Record<string, string>;
+  setKey: (id: string, key: string, endpoint?: string) => void;
   deleteKey: (id: string) => void;
   /** Replaces the whole set (restore from the device vault on load). */
   hydrate: (keys: Record<string, string>) => void;
@@ -381,12 +382,20 @@ interface ProviderKeysState {
 
 export const useProviderKeys = create<ProviderKeysState>()((set) => ({
   keys: {},
-  setKey: (id, key) => set((state) => ({ keys: { ...state.keys, [id]: key } })),
+  endpoints: {},
+  setKey: (id, key, endpoint) =>
+    set((state) => {
+      const endpoints = { ...state.endpoints };
+      if (endpoint) endpoints[id] = endpoint;
+      else delete endpoints[id];
+      return { keys: { ...state.keys, [id]: key }, endpoints };
+    }),
   deleteKey: (id) =>
     set((state) => {
-      const { [id]: _removed, ...rest } = state.keys;
-      return { keys: rest };
+      const { [id]: _removed, ...keys } = state.keys;
+      const { [id]: _endpoint, ...endpoints } = state.endpoints;
+      return { keys, endpoints };
     }),
-  hydrate: (keys) => set({ keys: { ...keys } }),
-  clear: () => set({ keys: {} }),
+  hydrate: (keys) => set({ keys: { ...keys }, endpoints: {} }),
+  clear: () => set({ keys: {}, endpoints: {} }),
 }));

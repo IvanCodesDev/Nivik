@@ -18,7 +18,7 @@ import { type ProxyFetch, proxyHandler } from './routes/proxy';
 import { RunCapacityError, RunConflictError, RunRegistry } from './runs/registry';
 
 export interface AppOptions {
-  agent: Agent;
+  agent?: Agent;
   registry?: RunRegistry;
   webOrigins?: string[];
   version?: string;
@@ -92,6 +92,13 @@ export function createApp(options: AppOptions): AppContext {
       );
     }
 
+    if (!options.agent)
+      return error(
+        c,
+        503,
+        'UPSTREAM',
+        'Configure a model and API key in Settings → AI, or set NIVIK_MODEL and NIVIK_API_KEY on the runtime.',
+      );
     const request = parsed.data;
     const runId = request.runId ?? `run_${crypto.randomUUID()}`;
     let controller: AbortController;

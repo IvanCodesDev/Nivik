@@ -287,7 +287,7 @@ describe('migrateSettings', () => {
     expect(saved.providers).toEqual([
       { ...provider, verified: { at: 0, latencyMs: 420, detected: false } },
     ]);
-    expect(saved.keyStorage).toBe('session');
+    expect(saved.keyStorage).toBe('device');
     expect(saved.fastModel).toBeNull();
     expect('tested' in (saved.providers[0] ?? {})).toBe(false);
   });
@@ -301,7 +301,7 @@ describe('migrateSettings', () => {
 
 describe('key storage and fast model', () => {
   it('default to session keys and no fast model', () => {
-    expect(DEFAULT_SETTINGS.keyStorage).toBe('session');
+    expect(DEFAULT_SETTINGS.keyStorage).toBe('device');
     expect(DEFAULT_SETTINGS.fastModel).toBeNull();
   });
 
@@ -311,7 +311,7 @@ describe('key storage and fast model', () => {
     ).toMatchObject({ fastModel: 'p1', keyStorage: 'device' });
     expect(
       normalizeSettings({ providers: [provider], fastModel: 'gone', keyStorage: 'cloud' } as never),
-    ).toMatchObject({ fastModel: null, keyStorage: 'session' });
+    ).toMatchObject({ fastModel: null, keyStorage: 'device' });
   });
 
   it('forgets the fast model when its provider is removed', () => {

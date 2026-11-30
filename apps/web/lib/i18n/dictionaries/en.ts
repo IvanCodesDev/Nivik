@@ -475,12 +475,10 @@ export const en = {
       emptyTitle: 'No models yet',
       emptyDescription: 'Fill in a Base URL, an API key and a model name to start generating.',
       defaultBadge: 'Default',
-      defaultNote:
-        'The default model is used for every generation; the canvas composer can still pick another one for a single run.',
+      defaultNote: 'The canvas uses the default model to generate diagrams.',
       setDefault: 'Set as default',
-      defaultChanged: (name: string) =>
-        `${name} is now the default model. Save changes to keep it.`,
-      modelRemoved: 'Model removed from the draft. Save changes to keep this change.',
+      defaultChanged: (name: string) => `${name} is now the default model.`,
+      modelRemoved: 'Model removed.',
       formats: {
         openai: 'OpenAI-compatible',
         anthropic: 'Anthropic',
@@ -499,33 +497,13 @@ export const en = {
       fastBadge: 'Fast',
       setFast: 'Use for planning',
       clearFast: 'Stop using for planning',
-      fastChanged: (name: string) =>
-        `${name} will handle the planning stage. Save changes to keep it.`,
-      fastCleared: 'Planning goes back to the default model. Save changes to keep it.',
+      fastChanged: (name: string) => `${name} will handle the planning stage.`,
+      fastCleared: 'Planning goes back to the default model.',
       fastNote:
         'A fast model answers the short planning step; the default model does the drawing. Leave it unset to use the default for everything.',
-      runtime: 'Agent Runtime',
-      runtimeDescription:
-        'Optional Node service that runs the Nivik Agent for you and proxies providers that block browser requests. Without one, the agent runs inside this tab.',
-      runtimeUrl: 'Runtime URL',
-      runtimeUrlLocalMode:
-        'Leave empty for local mode: the agent runs in this browser and calls your providers directly.',
-      runtimeUrlBuildDefault: (url: string) =>
-        `Leave empty to use ${url} (set when this build was made).`,
-      runtimeModeLocal:
-        'Local mode · Prompts and API keys go straight from this tab to your providers. Providers that refuse browser requests need a runtime.',
-      runtimeModeRemote:
-        'Runtime mode · Generation runs on the runtime; your API keys are sent to it with each request.',
-      check: 'Check',
-      checking: 'Checking…',
-      runtimeOnline: (version: string, running: number) =>
-        `Runtime online · v${version} · ${running} running ${running === 1 ? 'run' : 'runs'}`,
-      runtimeUnreachable: (url: string) => `Could not reach ${url}. Is the Agent Runtime started?`,
-      runtimeError: (message: string) => `Runtime error: ${message}`,
-      checkTimedOut: 'Connection check timed out.',
       keySecurity: 'Key security',
       keySecurityDescription:
-        'Where API keys live between page loads. They never leave this browser and are never part of settings or exports.',
+        'Choose where this browser keeps model keys. Requests use the key with your configured provider, directly or through the configured Runtime. Exports omit keys.',
       keyStorage: 'Key storage',
       keyStorageOptions: {
         session: {
@@ -546,6 +524,13 @@ export const en = {
         'Local-only keys · Masked, encrypted in this browser, and excluded from exports. Switch back to “This session only” to erase them.',
     },
     providerForm: {
+      saveOnDevice: 'Save on this device',
+      useInTab: 'Use only in this tab',
+      keyStorageChoice:
+        'Saving on this device encrypts model keys. Temporary use lasts until this tab is refreshed or closed.',
+      rememberKeys: 'Remember model keys on this device using encrypted storage',
+      keySaveFailed:
+        'Could not save the key. Allow local site storage in your browser and try again.',
       root: 'AI & Models',
       addTitle: 'Add Model',
       configureTitle: 'Configure Model',
@@ -602,16 +587,18 @@ export const en = {
         'Not tested · Sends a few short requests to your provider (text, structured output, tool call). Usage charges may apply.',
       contacting: 'Contacting the endpoint…',
       connected: 'Connected. API key accepted and a model response received.',
+      keyRequiredToSave: 'Enter an API key for this model before saving.',
       keyRequired: 'API key is required to test the connection.',
       modelRequired: 'Enter a model name before testing.',
       nameRequired: 'Display name is required.',
       modelNameRequired: 'Model name is required.',
-      saved: 'Model configured. Save changes to keep it on this device.',
+      savedDevice: 'Model saved. The key is encrypted on this device.',
+      savedSession: 'Model saved. The key is available in this tab until you refresh or close it.',
       hintVerified: 'Connection verified. Ready to save.',
       hintFailed: 'Test failed. You may save the configuration as unverified.',
       hintTest: 'Test your configuration before saving.',
       save: 'Save model',
-      note: 'Direct connections require browser access (CORS). API keys are sent only to your Base URL and cleared on reload.',
+      note: 'Direct connections require browser access (CORS). Session keys are cleared on reload. Keys saved on this device are restored automatically.',
       errors: {
         'url-required': 'Base URL is required.',
         'url-invalid': 'Base URL must be a valid absolute URL.',

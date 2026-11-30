@@ -3,9 +3,10 @@
 import { inferProviderKind, type ProbeReport, type ProviderCapabilities } from '@nivik/protocol';
 import { Button, cn, Input, Pill, Select, type SelectOption, useToast } from '@nivik/ui';
 import { ArrowLeft, ArrowsClockwise } from '@phosphor-icons/react';
-import { useMemo, useState } from 'react';
+import { useMemo, useRef, useState } from 'react';
+import { resolveRuntimeUrl } from '@/lib/agent-client';
 import { useT } from '@/lib/i18n/provider';
-import { forgetKey, persistKey } from '@/lib/provider-keys';
+import { forgetKey } from '@/lib/provider-keys';
 import {
   CUSTOM_PRESET,
   capabilitiesFromReport,
@@ -19,6 +20,7 @@ import {
   suggestName,
   validateBaseUrl,
 } from '@/lib/provider-probe';
+import { saveGenerationKey, saveModelSettings } from '@/lib/provider-settings';
 import {
   API_COMPATIBILITIES,
   type ApiCompatibility,
@@ -116,10 +118,13 @@ export function ProviderForm({ providerId, onDone }: ProviderFormProps) {
   const upsertProvider = useSettingsStore((s) => s.upsertProvider);
   // Keys follow the *saved* storage mode: a draft switch only takes effect on Save changes.
   const keyStorage = useSettingsStore((s) => s.saved.keyStorage);
-  const runtimeUrl = useSettingsStore((s) => s.saved.agentRuntimeUrl.trim() || null);
+  const runtimeUrl = useSettingsStore((s) => resolveRuntimeUrl(s.saved));
   const existingKey = useProviderKeys((s) => (providerId ? s.keys[providerId] : undefined));
 
   const [form, setForm] = useState<FormState>(() => initialForm(existing, existingKey ?? ''));
+  const keyInput = useRef<HTMLInputElement>(null);
+  const [missingKey, setMissingKey] = useState(false);
+  const [saving, setSaving] = useState(false);
   const [showKey, setShowKey] = useState(false);
   const [test, setTest] = useState<TestState>(IDLE_TEST);
   const [suggestions, setSuggestions] = useState<string[]>([]);
@@ -182,6 +187,9 @@ export function ProviderForm({ providerId, onDone }: ProviderFormProps) {
     });
   };
 
+  // Read the native field too: a password manager can fill it without a React change event.
+  const enteredKey = () => (keyInput.current?.value ?? form.apiKey).trim();
+
   const probeTarget = ():
     | { ok: false; failure: Pick<ProbeFailure, 'code'> }
     | { ok: true; target: ProbeTarget } => {
@@ -189,7 +197,7 @@ export function ProviderForm({ providerId, onDone }: ProviderFormProps) {
     if (!url.ok) return { ok: false, failure: { code: url.code } };
     return {
       ok: true,
-      target: { url: url.url, apiKey: form.apiKey.trim(), compatibility: form.compatibility },
+      target: { url: url.url, apiKey: enteredKey(), compatibility: form.compatibility },
     };
   };
 
@@ -200,7 +208,7 @@ export function ProviderForm({ providerId, onDone }: ProviderFormProps) {
       return;
     }
     setFetchingModels(true);
-    const result = await fetchModels(probe.target);
+    const result = await fetchModels(probe.target, { runtimeUrl });
     setFetchingModels(false);
     if (!result.ok) {
       toast(failureText(result));
@@ -222,7 +230,7 @@ export function ProviderForm({ providerId, onDone }: ProviderFormProps) {
       });
       return;
     }
-    if (!form.apiKey.trim()) {
+    if (!probe.target.apiKey) {
       setTest({
         status: 'error',
         steps: { url: 'ok', key: 'error', model: 'idle' },
@@ -271,13 +279,21 @@ export function ProviderForm({ providerId, onDone }: ProviderFormProps) {
     });
   };
 
-  const save = () => {
+  const save = async (rememberKeys: boolean) => {
+    if (saving) return;
     const url = validateBaseUrl(form.url);
     const model = form.model.trim();
     const name = form.name.trim() || suggestName(presetFor(form.presetId), form.url);
     if (!url.ok) return toast(copy.errors[url.code]);
     if (!model) return toast(copy.modelNameRequired);
     if (!name) return toast(copy.nameRequired);
+
+    const apiKey = enteredKey();
+    if (!apiKey) {
+      setMissingKey(true);
+      keyInput.current?.focus();
+      return;
+    }
 
     const id = existing?.id ?? crypto.randomUUID();
     const probed: ProviderCapabilities | null = test.report
@@ -287,6 +303,14 @@ export function ProviderForm({ providerId, onDone }: ProviderFormProps) {
       test.status === 'ok' && test.elapsedMs !== null
         ? { at: Date.now(), latencyMs: test.elapsedMs, detected: probed !== null }
         : null;
+    setSaving(true);
+    try {
+      await saveGenerationKey(id, url.url, apiKey, useSettingsStore.getState().saved, rememberKeys);
+    } catch {
+      setSaving(false);
+      toast(copy.keySaveFailed);
+      return;
+    }
     upsertProvider({
       id,
       name,
@@ -298,8 +322,12 @@ export function ProviderForm({ providerId, onDone }: ProviderFormProps) {
       capabilities: probed ?? existing?.capabilities ?? null,
       verified: verifiedNow ?? existing?.verified ?? null,
     });
-    if (form.apiKey.trim()) void persistKey(id, form.apiKey.trim(), keyStorage);
-    toast(copy.saved);
+    saveModelSettings();
+    toast(
+      useSettingsStore.getState().saved.keyStorage === 'device'
+        ? copy.savedDevice
+        : copy.savedSession,
+    );
     onDone();
   };
 
@@ -391,11 +419,17 @@ export function ProviderForm({ providerId, onDone }: ProviderFormProps) {
               <div className={styles.keyField}>
                 <Input
                   id="provider-key"
+                  ref={keyInput}
+                  aria-invalid={missingKey || undefined}
+                  aria-describedby={missingKey ? 'provider-key-error' : undefined}
                   type={showKey ? 'text' : 'password'}
                   autoComplete="off"
                   spellCheck={false}
                   value={form.apiKey}
-                  onChange={(event) => patch({ apiKey: event.target.value })}
+                  onChange={(event) => {
+                    setMissingKey(false);
+                    patch({ apiKey: event.target.value });
+                  }}
                 />
                 <button
                   type="button"
@@ -405,6 +439,14 @@ export function ProviderForm({ providerId, onDone }: ProviderFormProps) {
                   {showKey ? copy.hide : copy.show}
                 </button>
               </div>
+              {missingKey && (
+                <small id="provider-key-error" role="alert">
+                  {copy.keyRequiredToSave}
+                </small>
+              )}
+              <small>
+                {keyStorage === 'device' ? t.canvas.deviceKeyNote : copy.keyStorageChoice}
+              </small>
               {(form.apiKey || existingKey) && (
                 <div className={styles.keyActions}>
                   <button
@@ -555,9 +597,16 @@ export function ProviderForm({ providerId, onDone }: ProviderFormProps) {
       <div className={styles.formFooter}>
         <p className={styles.formHint}>{footerHint}</p>
         <div className={styles.footerActions}>
-          <Button onClick={onDone}>{t.common.cancel}</Button>
-          <Button variant="primary" onClick={save}>
-            {copy.save}
+          <Button disabled={saving} onClick={onDone}>
+            {t.common.cancel}
+          </Button>
+          {keyStorage === 'session' && (
+            <Button disabled={saving} onClick={() => save(false)}>
+              {copy.useInTab}
+            </Button>
+          )}
+          <Button variant="primary" disabled={saving} onClick={() => save(true)}>
+            {keyStorage === 'session' ? copy.saveOnDevice : copy.save}
           </Button>
         </div>
       </div>

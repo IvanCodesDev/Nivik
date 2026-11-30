@@ -137,23 +137,20 @@ export function SettingsPage({ section }: SettingsPageProps) {
                 <Button
                   variant="primary"
                   disabled={!dirty}
-                  onClick={() => {
+                  onClick={async () => {
                     const message = savedToast();
                     const { saved, draft } = useSettingsStore.getState();
-                    // A key-storage change moves the keys themselves (spec 06 §6.1), not just the flag.
                     if (saved.keyStorage !== draft.keyStorage) {
-                      void applyKeyStorageChange(
-                        saved.keyStorage,
-                        draft.keyStorage,
-                        useProviderKeys.getState().keys,
-                      ).then(() =>
-                        toast(
-                          draft.keyStorage === 'device'
-                            ? t.settings.ai.keyStorageMovedToDevice
-                            : t.settings.ai.keyStorageMovedToSession,
-                          { tone: 'light' },
-                        ),
-                      );
+                      try {
+                        await applyKeyStorageChange(
+                          saved.keyStorage,
+                          draft.keyStorage,
+                          useProviderKeys.getState().keys,
+                        );
+                      } catch {
+                        toast(t.settings.providerForm.keySaveFailed);
+                        return;
+                      }
                     }
                     save();
                     toast(message);

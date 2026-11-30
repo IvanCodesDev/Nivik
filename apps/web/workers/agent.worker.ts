@@ -10,8 +10,7 @@ interface WorkerScope {
 const scope = globalThis as unknown as WorkerScope;
 
 // Spec 07 §1.1 local mode: the same @nivik/agent core the runtime hosts, off the main thread, with
-// the model resolver built from the providers and keys the page hands over per run. Since D14′ the
-// agent is the open tool loop; the scripted mock only serves pages without a configured provider.
+// the model resolver built from the providers and keys the page hands over per run.
 const host = createWorkerHost(
   (message) => scope.postMessage(message),
   (deps) => createLoopAgent(deps),

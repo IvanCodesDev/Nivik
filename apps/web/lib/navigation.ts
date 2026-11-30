@@ -32,7 +32,7 @@ export const NAV_PAGES: readonly NavPage[] = [
     id: 'library',
     href: '/library',
     icon: FolderSimple,
-    matches: (p) => p === '/' || p.startsWith('/library') || p.startsWith('/diagrams'),
+    matches: (p) => p === '/' || p.startsWith('/library') || p.startsWith('/diagram/'),
   },
   {
     id: 'templates',

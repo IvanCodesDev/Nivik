@@ -1,4 +1,4 @@
-import { type Agent, createDefaultDeps, createMockAgent } from '@nivik/agent';
+import type { Agent } from '@nivik/agent';
 import { newRunId } from '@nivik/ir';
 import {
   type HealthResponse,
@@ -123,18 +123,10 @@ export class HttpAgentClient implements AgentClient {
   }
 }
 
-/** Pacing of the in-page mock agent: fast enough to feel live, slow enough to show the stages. */
-const LOCAL_PACE_MS = 80;
-
-/**
- * Spec 07 §1.1 local mode, minimal form: the same `@nivik/agent` code the runtime runs, executed in
- * the page. The canvas falls back to it when the runtime is unreachable, and end-to-end tests run
- * on it without a server. A Worker host arrives with the provider layer (task 1.5).
- */
 export class LocalAgentClient implements AgentClient {
   readonly #agent: Agent;
 
-  constructor(agent: Agent = createMockAgent(createDefaultDeps(), { paceMs: LOCAL_PACE_MS })) {
+  constructor(agent: Agent) {
     this.#agent = agent;
   }
 
@@ -238,11 +230,6 @@ export class WorkerAgentClient implements AgentClient {
   }
 }
 
-/**
- * Spec 07 §1.1 / 05 §9.4 host selection: a configured runtime (Settings, or the build-time
- * `NEXT_PUBLIC_NIVIK_AGENT_URL`) means HTTP; otherwise the agent runs locally in a Worker, and on
- * the main thread where Workers are unavailable.
- */
 /** Whether at least one saved provider has a key this page can hand to the Worker. */
 export function hasUsableProvider(
   settings: Pick<Settings, 'providers' | 'defaultModel' | 'fastModel'>,
@@ -256,12 +243,13 @@ export function resolveAgentClient(
   keys: Record<string, string>,
 ): AgentClient {
   const runtimeUrl = resolveRuntimeUrl(settings);
-  if (runtimeUrl) return new HttpAgentClient(runtimeUrl);
-  // No key to drive a model with: the scripted sketch agent keeps the canvas usable (spec 07 §1.1).
-  if (typeof Worker !== 'undefined' && hasUsableProvider(settings, keys)) {
-    return new WorkerAgentClient(() => ({ ...agentBootstrap(settings, keys), runtimeUrl: null }));
+  if (hasUsableProvider(settings, keys)) {
+    if (typeof Worker === 'undefined')
+      throw new Error('Model generation requires a browser with Web Worker support.');
+    return new WorkerAgentClient(() => ({ ...agentBootstrap(settings, keys), runtimeUrl }));
   }
-  return new LocalAgentClient();
+  if (runtimeUrl) return new HttpAgentClient(runtimeUrl);
+  throw new Error('Configure a model and API key in Settings → AI.');
 }
 
 async function throwRuntimeError(response: Response): Promise<never> {

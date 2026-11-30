@@ -1,4 +1,7 @@
 import { expect, type Page, test } from '@playwright/test';
+import { createDefaultDeps } from '../packages/agent/src/deps';
+import { createMockAgent } from '../packages/agent/src/mock/mock-agent';
+import { RunRequestSchema } from '../packages/protocol/src';
 
 interface NodeView {
   id: string;
@@ -39,6 +42,24 @@ const centerOf = (page: Page, index: number) =>
   }, index);
 
 test('generate → drag a node → AI edit keeps it pinned → undo the run', async ({ page }) => {
+  // Supply deterministic run events at the HTTP boundary in this test only.
+  await page.addInitScript(() => {
+    localStorage.setItem(
+      'nivik.settings.v2',
+      JSON.stringify({
+        version: 0,
+        state: { saved: { agentRuntimeUrl: location.origin } },
+      }),
+    );
+  });
+  await page.route('**/v1/runs', async (route) => {
+    const request = RunRequestSchema.parse(route.request().postDataJSON());
+    const events = [];
+    for await (const event of createMockAgent(createDefaultDeps()).run(request)) {
+      events.push(JSON.stringify(event));
+    }
+    await route.fulfill({ contentType: 'application/x-ndjson', body: events.join('\n') + '\n' });
+  });
   await page.goto('/canvas/new?prompt=Login%20-%3E%20Verify%20-%3E%20Done');
   await expect(page.getByTestId('renderer-host')).toBeVisible();
   await expect(page.locator('.excalidraw canvas').first()).toBeVisible();

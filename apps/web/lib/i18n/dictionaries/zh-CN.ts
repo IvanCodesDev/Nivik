@@ -329,6 +329,10 @@ export const zhCN: Dictionary = {
     helpDescription:
       '输入几个步骤，用 → 或 -> 分隔，即可生成一张简单的图；之后可以直接在画布上继续编辑，或让 AI 修改。也可以选择模板，或在图表设置里切换流向。',
     templateLoaded: (title) => `已载入模板：${title}。按 Enter 开始排布。`,
+    modelKey: (name) => `补充 ${name} 的 API Key`,
+    deviceKeyNote: '密钥将按当前设置加密保存在此设备。',
+    continueGeneration: '保存并继续生成',
+    configureModel: '请在「设置 → AI」中添加模型和 API Key，再发送请求。',
     emptyPrompt: '先描述一下你想画的图。',
     untitled: '未命名图表',
     agentStopped: (message) => `Agent 已停止：${message}`,

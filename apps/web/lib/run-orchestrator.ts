@@ -26,6 +26,7 @@ export interface RunInput {
 }
 
 export type RunNotice =
+  | { kind: 'reply'; text: string }
   | { kind: 'offline' }
   | { kind: 'conflict'; ids: Id[] }
   | { kind: 'error'; message: string }
@@ -224,6 +225,11 @@ export function createRunOrchestrator(deps: RunOrchestratorDeps): RunOrchestrato
           deps.onNotice?.({ kind: 'budget-exhausted', summary, unresolved });
         } else if (changeSets.some((cs) => cs.diagramId === diagram.id)) {
           deps.onNotice?.({ kind: 'done', summary });
+        } else if (documents.length === 0) {
+          const run = deps.run.getState().recent.find((item) => item.runId === runId);
+          const text =
+            [...(run?.replies ?? []), run?.pendingReply].filter(Boolean).join('\n') || summary;
+          if (text) deps.onNotice?.({ kind: 'reply', text });
         }
         if (documents.length) deps.onNotice?.({ kind: 'documents', documents });
       }

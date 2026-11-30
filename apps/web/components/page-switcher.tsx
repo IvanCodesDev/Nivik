@@ -7,7 +7,7 @@ import { usePathname } from 'next/navigation';
 import { Popover } from 'radix-ui';
 import { useState } from 'react';
 import { useT } from '@/lib/i18n/provider';
-import { NAV_PAGES } from '@/lib/navigation';
+import { currentNavPage, NAV_PAGES } from '@/lib/navigation';
 import menu from './menu.module.css';
 import styles from './top-bar.module.css';
 
@@ -15,6 +15,9 @@ import styles from './top-bar.module.css';
 export function PageSwitcher() {
   const t = useT();
   const pathname = usePathname();
+  const page = currentNavPage(pathname);
+  const label = page ? t.nav.pages[page.id] : t.nav.openPage;
+  const Icon = page?.icon ?? BookOpen;
   const [open, setOpen] = useState(false);
 
   return (
@@ -24,10 +27,10 @@ export function PageSwitcher() {
           variant="surface"
           size="lg"
           className={cn(styles.openPage, open && styles.isOpen)}
-          aria-label={t.nav.openPage}
+          aria-label={label}
         >
-          <BookOpen size={21} aria-hidden="true" />
-          <span>{t.nav.openPage}</span>
+          <Icon size={21} aria-hidden="true" />
+          <span>{label}</span>
           <span className={styles.chevron}>
             <CaretDown size={18} aria-hidden="true" />
           </span>

@@ -2,11 +2,7 @@ import { defineConfig, devices } from '@playwright/test';
 
 const PORT = 3000;
 
-/**
- * Browser smoke tests for the canvas (spec 08 §3 task 1.9). The web app runs against no Agent
- * Runtime on purpose: the canvas falls back to the in-page mock agent, so the suite needs nothing
- * but Next.js and a browser.
- */
+/** Canvas smoke tests supply deterministic agent responses at the HTTP boundary. */
 export default defineConfig({
   testDir: 'e2e',
   timeout: 90_000,
@@ -29,8 +25,6 @@ export default defineConfig({
     env: {
       ...process.env,
       NEXT_PUBLIC_NIVIK_E2E: '1',
-      // An address nothing listens on: every run takes the local-agent path.
-      NEXT_PUBLIC_NIVIK_AGENT_URL: 'http://127.0.0.1:1',
     },
   },
 });

@@ -352,6 +352,10 @@ export const en = {
     helpDescription:
       'Type a few steps separated by → or -> to create a simple diagram, then keep editing on the canvas or ask the AI for changes. You can also choose a template or switch the flow direction in the diagram settings.',
     templateLoaded: (title: string) => `Template loaded: ${title}. Press Enter to lay it out.`,
+    modelKey: (name: string) => `API key for ${name}`,
+    deviceKeyNote: 'Your settings store this key encrypted on this device.',
+    continueGeneration: 'Save and generate',
+    configureModel: 'Add a model and API key in Settings → AI, then send your request.',
     emptyPrompt: 'Describe a diagram to get started.',
     untitled: 'Untitled diagram',
     agentStopped: (message: string) => `Agent stopped: ${message}`,

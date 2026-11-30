@@ -58,7 +58,7 @@ describe('RunOrchestrator', () => {
     diagram = createDiagramStore({ repo: () => repo, session: () => fake.session, now: () => 100 });
     await repo.create(createDiagram({ id: 'd1', name: 'x', type: 'generic' }));
     await diagram.getState().load('d1', { name: 'x' });
-    useRunStore.setState({ current: null, recent: [], review: null, drawerOpen: false });
+    useRunStore.setState({ current: null, recent: [], review: null });
   });
 
   it('generate → user drag → AI edit → undo run, all in Node with the mock agent', async () => {

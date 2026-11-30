@@ -1,7 +1,7 @@
 'use client';
 
 import { Button } from '@nivik/ui';
-import { ArrowCounterClockwise, Check, ListMagnifyingGlass } from '@phosphor-icons/react';
+import { ArrowCounterClockwise, Check } from '@phosphor-icons/react';
 import { useT } from '@/lib/i18n/provider';
 import type { ReviewState } from '@/lib/stores/run-store';
 import styles from './canvas.module.css';
@@ -12,17 +12,10 @@ interface ChangeReviewBarProps {
   canUndo: boolean;
   onAccept(): void;
   onUndo(): void;
-  onDetails(): void;
 }
 
-/** PRD 6.4 / spec 07 §3 `<ChangeReviewBar/>`, minimal: summary · Accept · Undo run · Details. */
-export function ChangeReviewBar({
-  review,
-  canUndo,
-  onAccept,
-  onUndo,
-  onDetails,
-}: ChangeReviewBarProps) {
+/** PRD 6.4 / spec 07 §3 `<ChangeReviewBar/>`, minimal: summary · Accept · Undo run. */
+export function ChangeReviewBar({ review, canUndo, onAccept, onUndo }: ChangeReviewBarProps) {
   const t = useT();
   const { added, modified, deleted } = review.affected;
   const count = added.length + modified.length + deleted.length;
@@ -33,10 +26,6 @@ export function ChangeReviewBar({
         {review.summary && <span className={styles.reviewSummary}>{review.summary}</span>}
       </div>
       <div className={styles.reviewActions}>
-        <Button variant="ghost" size="sm" onClick={onDetails}>
-          <ListMagnifyingGlass size={16} aria-hidden="true" />
-          {t.canvas.viewDetails}
-        </Button>
         <Button
           variant="secondary"
           size="sm"

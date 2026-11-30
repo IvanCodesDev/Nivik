@@ -17,7 +17,6 @@ import {
 } from '@phosphor-icons/react';
 import { useRouter } from 'next/navigation';
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { ChoiceDialog } from '@/components/choice-dialog';
 import type { RendererId } from '@/lib/data/integrations';
 import {
   COMING_SOON_CATEGORIES,
@@ -65,7 +64,6 @@ export function Templates() {
   const [query, setQuery] = useState('');
   const [view, setView] = useState<'grid' | 'list'>('grid');
   const [selected, setSelected] = useState<DiagramTemplate | null>(null);
-  const [helpOpen, setHelpOpen] = useState(false);
 
   const favorites = useFavoritesStore((s) => s.ids);
   const toggleFavorite = useFavoritesStore((s) => s.toggle);
@@ -191,9 +189,6 @@ export function Templates() {
       </section>
       {visible.length === 0 && <p className={styles.empty}>{t.templates.empty}</p>}
 
-      <button type="button" className={styles.help} onClick={() => setHelpOpen(true)}>
-        {t.common.help}
-      </button>
       <div className={styles.viewSwitch} role="group" aria-label={t.templates.viewLabel}>
         <button
           type="button"
@@ -218,12 +213,6 @@ export function Templates() {
         defaultRenderer={rendererId}
         onClose={() => setSelected(null)}
         onUse={applyTemplate}
-      />
-      <ChoiceDialog
-        open={helpOpen}
-        onOpenChange={setHelpOpen}
-        title={t.templates.helpTitle}
-        description={t.templates.helpDescription}
       />
     </main>
   );

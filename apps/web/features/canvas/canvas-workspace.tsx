@@ -1,44 +1,40 @@
 'use client';
 
-import { isId, newChangeSetId } from '@nivik/ir';
+import { isId } from '@nivik/ir';
 import type { LiveHooks } from '@nivik/renderer-core';
-import { Button, cn, IconButton, Select, type SelectOption, useToast } from '@nivik/ui';
-import {
-  CornersOut,
-  ListMagnifyingGlass,
-  PaperPlaneRight,
-  Question,
-  SlidersHorizontal,
-  Sparkle,
-} from '@phosphor-icons/react';
+import { Button, IconButton, useToast } from '@nivik/ui';
+import { CornersOut, PaperPlaneRight, Question, Sparkle } from '@phosphor-icons/react';
 import dynamic from 'next/dynamic';
 import Image from 'next/image';
 import { useSearchParams } from 'next/navigation';
-import { Popover } from 'radix-ui';
-import { type CSSProperties, type FormEvent, useEffect, useMemo, useRef, useState } from 'react';
+import { type CSSProperties, type FormEvent, useEffect, useRef, useState } from 'react';
 import { ChoiceDialog } from '@/components/choice-dialog';
 import { TopBar } from '@/components/top-bar';
-import { LocalAgentClient, resolveAgentClient } from '@/lib/agent-client';
+import { resolveAgentClient, resolveRuntimeUrl } from '@/lib/agent-client';
 import { RENDERERS, type RendererId } from '@/lib/data/integrations';
 import { findTemplate } from '@/lib/data/templates';
 import { installDebugHook } from '@/lib/debug-hook';
 import { useLocale, useT } from '@/lib/i18n/provider';
 import { templateCopy } from '@/lib/i18n/template-copy';
-import { createRunOrchestrator, type RunNotice } from '@/lib/run-orchestrator';
+import { generationConfig, providerHost, saveGenerationKey } from '@/lib/provider-settings';
+import {
+  createRunOrchestrator,
+  type RunNotice,
+  type RunOrchestrator,
+} from '@/lib/run-orchestrator';
 import { diagramStore, useDiagramStore } from '@/lib/stores/diagram-store';
 import { useRendererStore } from '@/lib/stores/renderer-store';
-import { useRunOverrides } from '@/lib/stores/run-overrides-store';
 import { useRunStore } from '@/lib/stores/run-store';
 import {
   canvasBackgroundVar,
+  type KeyStorage,
+  type ProviderConfig,
   type SettingsRenderer,
-  useProviderKeys,
   useSettingsStore,
 } from '@/lib/stores/settings-store';
 import { useResolvedTheme } from '@/lib/theme/use-resolved-theme';
 import styles from './canvas.module.css';
 import { ChangeReviewBar } from './change-review-bar';
-import { RunDrawer } from './run-drawer';
 import { RunStatusPill } from './run-status-pill';
 import { SketchHint } from './sketch-hint';
 
@@ -46,11 +42,6 @@ import { SketchHint } from './sketch-hint';
 const RendererHost = dynamic(() => import('./renderer-host').then((m) => m.RendererHost), {
   ssr: false,
 });
-
-/** Picker value meaning "no override, use the saved default model". */
-const DEFAULT_MODEL_CHOICE = 'default';
-
-type Direction = 'horizontal' | 'vertical';
 
 function resolveRenderer(param: string | null, fallback: SettingsRenderer): RendererId {
   const match = RENDERERS.find((r) => r.id === param?.toLowerCase());
@@ -74,28 +65,20 @@ export function CanvasWorkspace({ diagramId }: CanvasWorkspaceProps) {
   const inputRef = useRef<HTMLInputElement>(null);
 
   const saved = useSettingsStore((s) => s.saved);
-  const savedRef = useRef(saved);
-  savedRef.current = saved;
-  const temporaryModel = useRunOverrides((s) => s.temporaryModel);
-  const setTemporaryModel = useRunOverrides((s) => s.setTemporaryModel);
-  const consumeTemporaryModel = useRunOverrides((s) => s.consumeTemporaryModel);
+  const activeRun = useRef<RunOrchestrator | null>(null);
   const theme = useResolvedTheme(saved.theme);
 
   const status = useDiagramStore((s) => s.status);
   const loadError = useDiagramStore((s) => s.error);
   const diagram = useDiagramStore((s) => s.diagram);
   const nodeCount = useDiagramStore((s) => s.diagram?.nodes.length ?? 0);
-  const layoutDirection = useDiagramStore((s) => s.diagram?.layout.direction ?? 'RIGHT');
   const latestGroup = useDiagramStore((s) => s.history.undo.at(-1)?.group);
   const session = useRendererStore((s) => s.session);
   const setSession = useRendererStore((s) => s.setSession);
   const setSelection = useRendererStore((s) => s.setSelection);
   const setViewport = useRendererStore((s) => s.setViewport);
   const currentRun = useRunStore((s) => s.current);
-  const recentRuns = useRunStore((s) => s.recent);
   const review = useRunStore((s) => s.review);
-  const drawerOpen = useRunStore((s) => s.drawerOpen);
-  const setDrawerOpen = useRunStore((s) => s.setDrawerOpen);
   const setReview = useRunStore((s) => s.setReview);
 
   const template = findTemplate(params.get('template'));
@@ -109,22 +92,15 @@ export function CanvasWorkspace({ diagramId }: CanvasWorkspaceProps) {
   // that row free, so the floating help / fit controls belong to it alone.
   const nativeCanvas = renderer?.id === 'nivik';
 
-  // Only offered once at least one model is configured; a single model has nothing to switch to.
-  const modelOptions = useMemo<SelectOption[]>(() => {
-    const configured = saved.providers.map((p) => ({
-      value: p.id,
-      label: `${p.name} · ${p.model}`,
-    }));
-    const current = configured.find((o) => o.value === saved.defaultModel);
-    if (!current) return [];
-    return [
-      { value: DEFAULT_MODEL_CHOICE, label: t.canvas.defaultModel(current.label) },
-      ...configured.filter((o) => o.value !== saved.defaultModel),
-    ];
-  }, [saved.providers, saved.defaultModel, t]);
-
   const [prompt, setPrompt] = useState(() => params.get('prompt') ?? '');
-  const [settingsOpen, setSettingsOpen] = useState(false);
+  const [keyRequest, setKeyRequest] = useState<{
+    provider: ProviderConfig;
+    mode: KeyStorage;
+  } | null>(null);
+  const keyInput = useRef<HTMLInputElement>(null);
+  useEffect(() => {
+    if (keyRequest) keyInput.current?.focus();
+  }, [keyRequest]);
   const [helpOpen, setHelpOpen] = useState(false);
   // Anything the user draws counts, long before it becomes a node — the hint must not sit under it.
   const [canvasEmpty, setCanvasEmpty] = useState(true);
@@ -154,6 +130,15 @@ export function CanvasWorkspace({ diagramId }: CanvasWorkspaceProps) {
     const copy = tRef.current.canvas;
     const show = toastRef.current;
     switch (notice.kind) {
+      case 'reply':
+        show(notice.text);
+        break;
+      case 'budget-exhausted':
+        show([notice.summary, ...notice.unresolved].filter(Boolean).join(' · ') || copy.failed);
+        break;
+      case 'documents':
+        show(notice.documents.map((doc) => doc.name).join(' · '));
+        break;
       case 'offline':
         show(copy.offlineLocal, { tone: 'light' });
         break;
@@ -171,24 +156,7 @@ export function CanvasWorkspace({ diagramId }: CanvasWorkspaceProps) {
         break;
     }
   };
-  const notifyRef = useRef(notify);
-  notifyRef.current = notify;
-
-  const orchestrator = useMemo(
-    () =>
-      createRunOrchestrator({
-        diagram: diagramStore,
-        run: useRunStore,
-        // Worker locally, HTTP when a runtime is configured (spec 07 §1.1); keys are read per run.
-        client: () => resolveAgentClient(savedRef.current, useProviderKeys.getState().keys),
-        fallback: () => new LocalAgentClient(),
-        onNotice: (notice) => notifyRef.current(notice),
-      }),
-    [],
-  );
-
-  // Leaving the page cancels an in-flight run.
-  useEffect(() => () => orchestrator.abort(), [orchestrator]);
+  useEffect(() => () => activeRun.current?.abort(), []);
 
   useEffect(() => installDebugHook(), []);
 
@@ -221,24 +189,88 @@ export function CanvasWorkspace({ diagramId }: CanvasWorkspaceProps) {
     onError: (error) => toast(t.canvas.rendererError(error.message), { tone: 'light' }),
   };
 
-  const submit = async (event: FormEvent) => {
+  const submit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
+    const keyForm = event.currentTarget.elements.namedItem('credential') as HTMLInputElement | null;
+    const enteredKey = keyForm?.value.trim();
+    const remember =
+      (event.currentTarget.elements.namedItem('remember') as HTMLInputElement | null)?.checked ??
+      false;
     const text = prompt.trim();
     if (!text) {
       toast(t.canvas.emptyPrompt);
       return;
     }
-    if (orchestrator.running || status !== 'ready') return;
-    const outcome = await orchestrator.start({
-      prompt: text,
-      renderer: renderer?.id ?? 'excalidraw',
-      settings: saved,
-      temporaryModel: consumeTemporaryModel(),
-    });
-    if (outcome.status === 'done') setPrompt('');
+    if (activeRun.current || status !== 'ready') return;
+    const field = inputRef.current;
+    try {
+      const { settings, keys } = await generationConfig();
+      if (!field?.isConnected || activeRun.current) return;
+      const provider =
+        settings.providers.find((p) => p.id === settings.defaultModel) ?? settings.providers[0];
+      const runtimeUrl = resolveRuntimeUrl(settings);
+      if (keyForm) {
+        if (!keyForm.isConnected) return;
+        if (!provider) {
+          setKeyRequest(null);
+          toast(t.canvas.configureModel);
+          return;
+        }
+        if (
+          provider.id !== keyRequest?.provider.id ||
+          provider.url !== keyRequest.provider.url ||
+          settings.keyStorage !== keyRequest.mode
+        ) {
+          keyForm.value = '';
+          setKeyRequest({ provider, mode: settings.keyStorage });
+          return;
+        }
+        if (!enteredKey) {
+          keyForm.value = '';
+          keyForm.reportValidity();
+          return;
+        }
+        await saveGenerationKey(provider.id, provider.url, enteredKey, settings, remember);
+        keys[provider.id] = enteredKey;
+        keyForm.value = '';
+        if (!field.isConnected || !keyForm.isConnected || activeRun.current) return;
+      }
+      if (
+        provider &&
+        !keys[provider.id] &&
+        (!runtimeUrl || settings.providers.some((p) => keys[p.id]))
+      ) {
+        setKeyRequest({ provider, mode: settings.keyStorage });
+        return;
+      }
+      setKeyRequest(null);
+      if (!provider && !runtimeUrl) {
+        toast(t.canvas.configureModel);
+        return;
+      }
+      const run = createRunOrchestrator({
+        diagram: diagramStore,
+        run: useRunStore,
+        client: () => resolveAgentClient(settings, keys),
+        onNotice: notify,
+      });
+      activeRun.current = run;
+      try {
+        const outcome = await run.start({
+          prompt: text,
+          renderer: renderer?.id ?? 'excalidraw',
+          settings,
+        });
+        if (outcome.status === 'done') setPrompt('');
+      } finally {
+        activeRun.current = null;
+      }
+    } catch (error) {
+      toast(t.canvas.agentStopped(error instanceof Error ? error.message : t.canvas.failed));
+    }
   };
 
-  const stopRun = () => orchestrator.abort();
+  const stopRun = () => activeRun.current?.abort();
 
   const acceptReview = () => {
     session?.clearHighlight();
@@ -254,29 +286,6 @@ export function CanvasWorkspace({ diagramId }: CanvasWorkspaceProps) {
     setReview(null);
   };
 
-  // Direction is a diagram property: changing it is a relayout of everything that is not pinned.
-  const direction: Direction =
-    layoutDirection === 'DOWN' || layoutDirection === 'UP' ? 'vertical' : 'horizontal';
-  const changeDirection = (next: Direction) => {
-    const d = diagramStore.getState().diagram;
-    const target = next === 'vertical' ? 'DOWN' : 'RIGHT';
-    if (!d || d.layout.direction === target || d.nodes.length === 0) return;
-    void diagramStore
-      .getState()
-      .apply({
-        id: newChangeSetId(),
-        diagramId: d.id,
-        baseVersion: d.version,
-        origin: 'user',
-        createdAt: Date.now(),
-        summary: `Direction ${target}`,
-        actions: [{ op: 'relayout', scope: 'all', layout: { direction: target } }],
-      })
-      .then((outcome) => {
-        if (!outcome.ok) toast(t.canvas.applyFailed(outcome.error.message), { tone: 'light' });
-      });
-  };
-
   // The paper stays light in every theme (the user picked its tint), but a light sheet behind a
   // dark canvas would flash white on load, so a dark canvas uses the page colour instead.
   const canvasStyle = {
@@ -284,13 +293,10 @@ export function CanvasWorkspace({ diagramId }: CanvasWorkspaceProps) {
       theme === 'dark' ? 'var(--nv-page)' : canvasBackgroundVar(saved.canvasBackground),
   } as CSSProperties;
 
-  const drawerRun = currentRun ?? recentRuns[0] ?? null;
   const running = currentRun !== null;
 
   return (
     <div className={styles.workspace} style={canvasStyle} data-diagram-id={diagramId}>
-      <div className={styles.paper} aria-hidden="true" />
-
       {validId && diagram && status === 'ready' ? (
         <RendererHost
           key={diagram.id}
@@ -312,13 +318,9 @@ export function CanvasWorkspace({ diagramId }: CanvasWorkspaceProps) {
 
       <TopBar />
 
-      {currentRun && (
-        <RunStatusPill run={currentRun} onStop={stopRun} onOpen={() => setDrawerOpen(true)} />
-      )}
+      {currentRun && <RunStatusPill run={currentRun} onStop={stopRun} />}
 
       {status === 'ready' && canvasEmpty && nodeCount === 0 && !running && <SketchHint />}
-
-      <RunDrawer open={drawerOpen} run={drawerRun} onClose={() => setDrawerOpen(false)} />
 
       {review && !running && (
         <ChangeReviewBar
@@ -326,18 +328,65 @@ export function CanvasWorkspace({ diagramId }: CanvasWorkspaceProps) {
           canUndo={latestGroup === review.runId}
           onAccept={acceptReview}
           onUndo={undoRun}
-          onDetails={() => setDrawerOpen(true)}
         />
       )}
 
       <div className={styles.composerWrap}>
-        {renderer && (
+        {renderer && !keyRequest && (
           <span className={styles.rendererTag}>
             <Image src={renderer.logo} alt="" width={14} height={14} />
             {renderer.name}
           </span>
         )}
-        <form className={styles.composer} onSubmit={submit}>
+        {keyRequest && (
+          <form
+            className={styles.keyRequest}
+            onSubmit={submit}
+            key={keyRequest.provider.id + keyRequest.provider.url}
+          >
+            <label htmlFor="canvas-model-key">
+              {t.canvas.modelKey(keyRequest.provider.name || keyRequest.provider.model)}
+            </label>
+            <small>
+              {keyRequest.provider.model} · {providerHost(keyRequest.provider.url)}
+            </small>
+            <input
+              ref={keyInput}
+              id="canvas-model-key"
+              name="credential"
+              type="password"
+              required
+              autoComplete="off"
+              spellCheck={false}
+              placeholder="API Key"
+            />
+            {keyRequest.mode === 'session' ? (
+              <label className={styles.rememberKey}>
+                <input type="checkbox" name="remember" />
+                {t.settings.providerForm.rememberKeys}
+              </label>
+            ) : (
+              <small>{t.canvas.deviceKeyNote}</small>
+            )}
+            <div className={styles.keyActions}>
+              <Button
+                type="button"
+                variant="ghost"
+                size="sm"
+                onClick={() => {
+                  setKeyRequest(null);
+                  inputRef.current?.focus();
+                }}
+              >
+                {t.common.cancel}
+              </Button>
+              <Button type="submit" variant="primary" size="sm">
+                {t.canvas.continueGeneration}
+              </Button>
+            </div>
+          </form>
+        )}
+        <form className={styles.composer} aria-busy={running} onSubmit={submit}>
           <span className={styles.mark} aria-hidden="true">
             <Sparkle size={25} weight="fill" />
           </span>
@@ -349,67 +398,6 @@ export function CanvasWorkspace({ diagramId }: CanvasWorkspaceProps) {
             value={prompt}
             onChange={(event) => setPrompt(event.target.value)}
           />
-          <Popover.Root open={settingsOpen} onOpenChange={setSettingsOpen}>
-            <Popover.Trigger asChild>
-              <IconButton className={styles.settingsButton} aria-label={t.canvas.settingsButton}>
-                <SlidersHorizontal size={20} aria-hidden="true" />
-              </IconButton>
-            </Popover.Trigger>
-            <Popover.Portal>
-              <Popover.Content
-                className={styles.settingsPanel}
-                side="top"
-                align="end"
-                sideOffset={14}
-                collisionPadding={12}
-              >
-                <h3>{t.canvas.settingsTitle}</h3>
-                <div className={styles.settingsRow}>
-                  <span>{t.canvas.direction}</span>
-                  <div className={styles.segment} role="group" aria-label={t.canvas.direction}>
-                    <button
-                      type="button"
-                      aria-pressed={direction === 'horizontal'}
-                      onClick={() => changeDirection('horizontal')}
-                    >
-                      {t.canvas.horizontal}
-                    </button>
-                    <button
-                      type="button"
-                      aria-pressed={direction === 'vertical'}
-                      onClick={() => changeDirection('vertical')}
-                    >
-                      {t.canvas.vertical}
-                    </button>
-                  </div>
-                </div>
-                <div className={styles.settingsRow}>
-                  <span>{t.canvas.renderer}</span>
-                  <span>{renderer?.name ?? saved.renderer}</span>
-                </div>
-                {modelOptions.length > 1 && (
-                  <div className={cn(styles.settingsRow, styles.settingsStack)}>
-                    <label htmlFor="composer-model">
-                      {t.canvas.model} <small>{t.canvas.nextGenerationOnly}</small>
-                    </label>
-                    <Select
-                      id="composer-model"
-                      value={temporaryModel ?? DEFAULT_MODEL_CHOICE}
-                      options={modelOptions}
-                      onValueChange={(value) => {
-                        const next = value === DEFAULT_MODEL_CHOICE ? null : value;
-                        setTemporaryModel(next);
-                        toast(
-                          next === null ? t.canvas.temporaryCleared : t.canvas.temporaryApplies,
-                          { tone: 'light' },
-                        );
-                      }}
-                    />
-                  </div>
-                )}
-              </Popover.Content>
-            </Popover.Portal>
-          </Popover.Root>
           <button
             type="submit"
             className={styles.submit}
@@ -429,14 +417,6 @@ export function CanvasWorkspace({ diagramId }: CanvasWorkspaceProps) {
       )}
 
       <div className={styles.controls}>
-        <IconButton
-          variant="surface"
-          className={styles.fit}
-          aria-label={t.canvas.openDrawer}
-          onClick={() => setDrawerOpen(!drawerOpen)}
-        >
-          <ListMagnifyingGlass size={18} aria-hidden="true" />
-        </IconButton>
         {nativeCanvas && (
           <IconButton
             variant="surface"

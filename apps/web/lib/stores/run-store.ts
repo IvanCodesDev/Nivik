@@ -115,7 +115,7 @@ export function newRunView(runId: string, startedAt: number): RunView {
   };
 }
 
-/** Pure projection of the event stream onto what the pill and drawer display. */
+/** Pure projection of the event stream onto the current run state. */
 export function reduceRunEvent(view: RunView, event: RunEvent): RunView {
   switch (event.type) {
     case 'status':
@@ -220,15 +220,13 @@ export function reduceRunEvent(view: RunView, event: RunEvent): RunView {
 
 export interface RunStoreState {
   current: RunView | null;
-  /** Finished runs, newest first, for the drawer. */
+  /** Finished runs, newest first,. */
   recent: RunView[];
   review: ReviewState | null;
-  drawerOpen: boolean;
   begin(runId: string, at: number): void;
   event(event: RunEvent): void;
   finish(status: Exclude<RunView['status'], 'running'>, at: number): void;
   setReview(review: ReviewState | null): void;
-  setDrawerOpen(open: boolean): void;
 }
 
 const RECENT_LIMIT = 10;
@@ -238,7 +236,6 @@ export const useRunStore = create<RunStoreState>()((set) => ({
   current: null,
   recent: [],
   review: null,
-  drawerOpen: false,
   begin: (runId, at) => set({ current: newRunView(runId, at), review: null }),
   event: (event) => set((s) => (s.current ? { current: reduceRunEvent(s.current, event) } : {})),
   finish: (status, at) =>
@@ -248,5 +245,4 @@ export const useRunStore = create<RunStoreState>()((set) => ({
       return { current: null, recent: [finished, ...s.recent].slice(0, RECENT_LIMIT) };
     }),
   setReview: (review) => set({ review }),
-  setDrawerOpen: (drawerOpen) => set({ drawerOpen }),
 }));

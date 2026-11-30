@@ -156,7 +156,7 @@ describe('reduceRunEvent', () => {
 
 describe('useRunStore', () => {
   beforeEach(() => {
-    useRunStore.setState({ current: null, recent: [], review: null, drawerOpen: false });
+    useRunStore.setState({ current: null, recent: [], review: null });
   });
 
   it('tracks the current run and archives it on finish', () => {

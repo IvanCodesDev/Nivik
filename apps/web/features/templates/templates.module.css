@@ -320,20 +320,6 @@
   text-align: center;
 }
 
-/* fixed helpers */
-.help {
-  position: fixed;
-  bottom: 18px;
-  left: 18px;
-  z-index: 5;
-  padding: 9px 17px;
-  border: 1px solid var(--nv-card-border);
-  border-radius: 13px;
-  background: var(--nv-surface-solid);
-  font-size: 12px;
-  cursor: pointer;
-}
-
 .viewSwitch {
   position: fixed;
   right: 25px;

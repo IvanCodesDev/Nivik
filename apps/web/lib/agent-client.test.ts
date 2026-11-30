@@ -83,18 +83,21 @@ describe('resolveAgentClient', () => {
     }
   };
 
-  it('runs the real loop in a Worker only when a provider has a key; otherwise the sketch agent', () => {
+  it('runs the real loop in a Worker only when a provider has a key; never substitutes a scripted diagram', () => {
     expect(hasUsableProvider(base, { p1: 'sk-x' })).toBe(true);
     expect(hasUsableProvider(base, {})).toBe(false);
     expect(hasUsableProvider({ ...base, providers: [] }, { p1: 'sk-x' })).toBe(false);
     withWorker(() => {
       expect(resolveAgentClient(base, { p1: 'sk-x' })).toBeInstanceOf(WorkerAgentClient);
-      expect(resolveAgentClient(base, {})).toBeInstanceOf(LocalAgentClient);
+      expect(() => resolveAgentClient(base, {})).toThrow(/model/i);
+      expect(
+        resolveAgentClient({ ...base, agentRuntimeUrl: 'http://localhost:3400' }, { p1: 'key' }),
+      ).toBeInstanceOf(WorkerAgentClient);
     });
-    expect(resolveAgentClient(base, { p1: 'sk-x' })).toBeInstanceOf(LocalAgentClient);
+    expect(() => resolveAgentClient(base, { p1: 'sk-x' })).toThrow(/Worker/);
   });
 
-  it('prefers a configured runtime over everything else', () => {
+  it('uses a configured runtime when there is no browser key', () => {
     expect(
       resolveAgentClient({ ...base, agentRuntimeUrl: 'http://localhost:3400' }, {}),
     ).toBeInstanceOf(HttpAgentClient);

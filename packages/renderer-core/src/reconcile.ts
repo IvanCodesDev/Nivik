@@ -85,6 +85,20 @@ export function reconcile(
       continue;
     }
     const { position, size } = geometry(main.bounds);
+    if (n.type === 'line' && main.points && Array.isArray(n.data?.points)) {
+      const old = n.data.points as [number, number][];
+      const changed =
+        old.length !== main.points.length ||
+        main.points.some(
+          ([x, y], i) => Math.abs(x - old[i]![0]) > 0.001 || Math.abs(y - old[i]![1]) > 0.001,
+        );
+      if (changed)
+        actions.push({
+          op: 'updateNode',
+          id: n.id,
+          patch: { data: { ...n.data, points: main.points } },
+        });
+    }
     if (!n.position || n.position.x !== position.x || n.position.y !== position.y) {
       actions.push({ op: 'moveNode', id: n.id, position });
     }

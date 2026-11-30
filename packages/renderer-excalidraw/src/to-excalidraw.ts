@@ -263,13 +263,19 @@ function lineSkeletons(
   textColor: string,
 ): Skeleton[] {
   const data = n.data as LineData | undefined;
-  const [from, to] = axisPoints(r, data?.axis ?? 'horizontal');
+  const points = data?.points
+    ? data.points.map(([x, y]) => ({ x: r.x + (r.w * x) / 100, y: r.y + (r.h * y) / 100 }))
+    : axisPoints(r, data?.axis ?? 'horizontal');
+  const from = points[0]!;
+  const last = points[points.length - 1]!;
+  if (data?.closed && (last.x !== from.x || last.y !== from.y)) points.push(from);
   const arrow = data?.arrow ?? 'none';
   const common = {
     id: n.id,
     x: from.x,
     y: from.y,
-    points: localPoints([from, to], from),
+    ...(data?.points ? { width: r.w, height: r.h } : {}),
+    points: localPoints(points, from),
     strokeColor: style.strokeColor,
     strokeWidth: style.strokeWidth,
     strokeStyle: style.strokeStyle,
@@ -278,7 +284,15 @@ function lineSkeletons(
   };
   const out: Skeleton[] = [
     arrow === 'none'
-      ? { type: 'line', ...common }
+      ? {
+          type: 'line',
+          ...common,
+          ...(data?.points && {
+            backgroundColor: data.closed ? style.backgroundColor : 'transparent',
+            fillStyle: 'solid' as const,
+            roundness: data.smooth ? { type: ROUNDNESS.ADAPTIVE_RADIUS } : null,
+          }),
+        }
       : {
           type: 'arrow',
           ...common,

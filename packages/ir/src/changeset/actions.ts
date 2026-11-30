@@ -18,7 +18,7 @@ import {
   RoleSchema,
   SideSchema,
 } from '../schema/enums';
-import { CellSchema, PointSchema, SizeSchema } from '../schema/geometry';
+import { CellSchema, PointSchema, RectSchema, SizeSchema } from '../schema/geometry';
 import {
   EmphasisSchema,
   FillStyleSchema,
@@ -46,6 +46,8 @@ export const NodeInputSchema = DiagramNodeBaseSchema.omit({
   .extend({
     /** Layout hint only: place the new node close to this existing node. Never stored. */
     near: IdSchema.optional(),
+    /** Only manual compositions may specify the painted extent of a mark. */
+    bounds: RectSchema.optional(),
   })
   .strict()
   .superRefine((node, ctx) => refineTypedData(NODE_DATA_SCHEMAS, node, ctx));
@@ -77,6 +79,7 @@ export const NodePatchSchema = z
     semantic: clearable(NodeSemanticSchema),
     /** Grid placement intent (spec 02 §2.3); `null` returns the node to auto-fill. */
     cell: clearable(CellSchema),
+    bounds: RectSchema.optional(),
   })
   .strict();
 export type NodePatch = z.infer<typeof NodePatchSchema>;

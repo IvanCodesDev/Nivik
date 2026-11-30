@@ -134,21 +134,46 @@ export function createLoopAgent(deps: AgentDeps, opts: LoopAgentOptions = {}): L
         emit({ type: 'status', stage: 'thinking' });
         let result: ToolLoopResult;
         try {
-          result = await runToolLoop({
-            model,
-            system,
-            messages,
-            tools,
-            budget,
-            signal,
-            emit,
-            now: deps.now,
-            stageOf,
-            summarize: summarizeToolResult,
-            trim: { keepRecentSteps: opts.keepRecentSteps ?? 3 },
-            temperature: request.settings.temperature,
-            maxOutputTokens: request.settings.maxTokens,
-          });
+          const drawStep = () =>
+            runToolLoop({
+              model,
+              system,
+              messages,
+              tools,
+              budget,
+              signal,
+              emit,
+              now: deps.now,
+              stageOf,
+              summarize: summarizeToolResult,
+              trim: { keepRecentSteps: opts.keepRecentSteps ?? 3 },
+              temperature: request.settings.temperature,
+              maxOutputTokens: request.settings.maxTokens,
+            });
+          result = await drawStep();
+          if (
+            !result.finished &&
+            !result.aborted &&
+            !result.exhausted &&
+            !documents.changed().length &&
+            !lastReply(result.transcript)
+          ) {
+            const previous = result.transcript.steps;
+            const reason = previous.at(-1)?.finishReason ?? 'unknown';
+            messages.push({
+              role: 'user',
+              content: `The previous response ended (${reason}) without a usable tool result or reply. Continue the original request now. Make one small valid tool call first. For a drawing, send 2–5 marks per drawScene call and build in layers.`,
+            });
+            result = await drawStep();
+            result.transcript.steps.unshift(...previous);
+            if (!result.finished && !documents.changed().length && !lastReply(result.transcript)) {
+              const reason = result.transcript.steps.at(-1)?.finishReason ?? 'unknown';
+              throw new RunError(
+                'E_NO_OBJECT',
+                `The model returned no drawable content after retrying (finish reason: ${reason}).`,
+              );
+            }
+          }
         } catch (error) {
           const runError = toRunError(error);
           if (runError.code === 'E_ABORTED' && questions.interruptedWhileWaiting()) {

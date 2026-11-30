@@ -22,6 +22,8 @@ export interface NativeElement {
   bounds: Rect;
   /** For shapes: the IR node type this native shape maps to. */
   shape?: NodeType;
+  /** Vertices of an editable path, as percentages of its bounding box. */
+  points?: [number, number][];
   /** Bound or own text (`originalText`). */
   label?: string;
   /** Arrow endpoints, as native ids; an undefined end is unbound. */

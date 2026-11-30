@@ -27,6 +27,7 @@ export interface Convergence {
 /** Use the finished graph so groups assigned after addNode have the same colour on first render. */
 function colorNewNodes(doc: StagingDoc): AgentAction[] {
   const d = doc.staging;
+  if (d.layout.algorithm === 'manual') return doc.accepted;
   const nodes = new Map(d.nodes.map((n) => [n.id, n]));
   const incoming = new Set(d.edges.map((e) => e.target));
   const outgoing = new Set(d.edges.map((e) => e.source));

@@ -20,8 +20,9 @@ function overrideFor(
   if (!ir || !nodes || !tag || tag.part !== 'main') return undefined;
   const node = nodes.get(tag.id);
   if (!node) return undefined;
-  const expected = colorsFor(ir.theme, node.style);
+  const expected = colorsFor(ir.theme, { ...node.style, override: undefined });
   const override: StyleOverride = {};
+  if (node.style?.override?.text) override.text = node.style.override.text;
   if (el.backgroundColor !== expected.backgroundColor && HEX.test(el.backgroundColor)) {
     override.fill = el.backgroundColor.toLowerCase();
   }
@@ -90,9 +91,40 @@ export function fromExcalidraw(
           ...withLabel,
         });
         break;
-      case 'line':
-        out.push({ ...base, kind: 'line' });
+      case 'line': {
+        const node = tag && nodes?.get(tag.id);
+        if (!node || !Array.isArray(node.data?.points) || el.points.length < 2) {
+          out.push({ ...base, kind: 'line' });
+          break;
+        }
+        // Native paths are anchored at their first vertex. The document stores the top-left
+        // of the bounding box, which can be far from that vertex on a curve or closed shape.
+        const xs = el.points.map((p) => p[0]),
+          ys = el.points.map((p) => p[1]);
+        const left = Math.min(...xs),
+          top = Math.min(...ys);
+        const w = Math.max(1, Math.max(...xs) - left),
+          h = Math.max(1, Math.max(...ys) - top);
+        let points: [number, number][] = el.points.map((p) => [
+          ((p[0] - left) / w) * 100,
+          ((p[1] - top) / h) * 100,
+        ]);
+        if (
+          node.data.closed &&
+          points.length > 2 &&
+          points[0]![0] === points.at(-1)![0] &&
+          points[0]![1] === points.at(-1)![1]
+        ) {
+          points = points.slice(0, -1);
+        }
+        out.push({
+          ...base,
+          kind: 'line',
+          bounds: { x: el.x + left, y: el.y + top, w, h },
+          points,
+        });
         break;
+      }
       case 'frame':
       case 'magicframe':
         out.push({ ...base, kind: 'frame', label: el.name ?? '' });

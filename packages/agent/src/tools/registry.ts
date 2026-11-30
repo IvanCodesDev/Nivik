@@ -1,4 +1,10 @@
-import { AgentActionSchema, DiagramTypeSchema, IdSchema, LayoutPatchSchema } from '@nivik/ir';
+import {
+  type AgentAction,
+  AgentActionSchema,
+  DiagramTypeSchema,
+  IdSchema,
+  LayoutPatchSchema,
+} from '@nivik/ir';
 import {
   type Plan,
   PlanSchema,
@@ -20,6 +26,7 @@ import type { Documents } from './documents';
 import { converge, type FinishInput } from './finish';
 import { describe, findElements } from './read';
 import { readSource, searchSources } from './sources';
+import { PlotSchema, plotMarks, SceneSchema, visualActions } from './visuals';
 
 export interface ToolContext {
   runId: string;
@@ -54,6 +61,8 @@ export const TOOL_NAMES = [
   'searchSources',
   'readSource',
   'applyActions',
+  'drawScene',
+  'plotSeries',
   'createDiagram',
   'switchDiagram',
   'ask',
@@ -84,6 +93,8 @@ export function stageOf(toolName: string): RunStage | null {
     case 'readSource':
       return 'reading';
     case 'applyActions':
+    case 'drawScene':
+    case 'plotSeries':
     case 'createDiagram':
     case 'switchDiagram':
       return 'building';
@@ -101,6 +112,8 @@ export function summarizeToolResult(toolName: string, output: unknown): string {
   const o = (output ?? {}) as Record<string, unknown>;
   switch (toolName) {
     case 'applyActions':
+    case 'drawScene':
+    case 'plotSeries':
       return `${o.accepted ?? 0} accepted, ${Array.isArray(o.rejected) ? o.rejected.length : 0} rejected`;
     case 'findElements':
       return `${Array.isArray(o.matches) ? o.matches.length : 0} match(es)`;
@@ -139,6 +152,20 @@ export function summarizeToolResult(toolName: string, output: unknown): string {
  * the runtime host (task 1.7b).
  */
 export function createTools(ctx: ToolContext, state: ToolState): ToolSet {
+  const apply = (actions: AgentAction[], documentId?: string) => {
+    const { result, outcomes } = ctx.documents.applyActions(actions, documentId);
+    for (const outcome of outcomes) {
+      ctx.emit({
+        type: 'action',
+        documentId: result.documentId,
+        index: outcome.index,
+        action: outcome.action,
+        ok: outcome.ok,
+        ...(outcome.error ? { error: outcome.error } : {}),
+      });
+    }
+    return result;
+  };
   const emitDocument = (
     op: 'create' | 'switch',
     document: { id: string; name: string; type: string },
@@ -210,20 +237,21 @@ export function createTools(ctx: ToolContext, state: ToolState): ToolSet {
         documentId: IdSchema.optional(),
         actions: z.array(AgentActionSchema).min(1).max(200),
       }),
-      execute: async ({ documentId, actions }) => {
-        const { result, outcomes } = ctx.documents.applyActions(actions, documentId);
-        for (const outcome of outcomes) {
-          ctx.emit({
-            type: 'action',
-            documentId: result.documentId,
-            index: outcome.index,
-            action: outcome.action,
-            ok: outcome.ok,
-            ...(outcome.error ? { error: outcome.error } : {}),
-          });
-        }
-        return result;
-      },
+      execute: async ({ documentId, actions }) => apply(actions, documentId),
+    }),
+    drawScene: tool({
+      description:
+        'Paint an editable illustration, map, spatial explanation or custom graphic. Marks paint back-to-front in one shared coordinate space, x right and y down. Paths use absolute [x,y] vertices; close for a filled silhouette and smooth for a curved contour. Use genuine shapes instead of object-name labels. Reuse a mark id to edit it. Multiple batches share the canvas.',
+      inputSchema: SceneSchema,
+      execute: async ({ name, marks }) =>
+        apply(visualActions(ctx.documents.current().staging, name, marks)),
+    }),
+    plotSeries: tool({
+      description:
+        'Draw an editable bar or line chart of the supplied ordered categorical data. Supply exact numbers, units and readable category labels. The tool calculates a common scale and baseline. Reuse the series id to revise it.',
+      inputSchema: PlotSchema,
+      execute: async (plot) =>
+        apply(visualActions(ctx.documents.current().staging, plot.title, plotMarks(plot), plot.id)),
     }),
     createDiagram: tool({
       description:

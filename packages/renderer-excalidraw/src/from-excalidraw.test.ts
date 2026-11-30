@@ -10,6 +10,54 @@ const tag = (id: string, part: 'main' | 'label' = 'main') => ({
 });
 
 describe('fromExcalidraw (spec 04 §6.4)', () => {
+  it('keeps the silhouette in place when its first vertex is inside its bounds', () => {
+    const d = diagram({
+      nodes: [
+        node('outline', '', {
+          type: 'line',
+          data: {
+            points: [
+              [50, 0],
+              [100, 100],
+              [0, 80],
+            ],
+            closed: true,
+          },
+          position: { x: 40, y: 20 },
+          size: { w: 80, h: 100 },
+        }),
+      ],
+    });
+    const shape = el('line', {
+      id: 'outline',
+      x: 80,
+      y: 20,
+      points: [
+        [0, 0],
+        [40, 100],
+        [-40, 80],
+        [0, 0],
+      ],
+      ...tag('outline'),
+    });
+    const rules = { newNodeId: () => 'n_x', newEdgeId: () => 'e_x', newGroupId: () => 'g_x' };
+    expect(reconcile(d, fromExcalidraw([shape], d), rules)).toBeNull();
+  });
+
+  it('retains explicitly painted colours across native edits', () => {
+    const d = diagram({
+      nodes: [node('sky', '', { style: { override: { fill: '#18243a', stroke: '#253146' } } })],
+    });
+    const sky = el('rectangle', {
+      id: 'sky',
+      x: 0,
+      y: 0,
+      backgroundColor: '#18243a',
+      strokeColor: '#253146',
+      ...tag('sky'),
+    });
+    expect(fromExcalidraw([sky], d).elements[0]?.override).toEqual(d.nodes[0]?.style?.override);
+  });
   it('reduces containers with bound text, arrows with bindings and frames to the neutral snapshot', () => {
     const elements = [
       el('rectangle', {

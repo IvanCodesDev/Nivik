@@ -47,7 +47,18 @@ export const LineAxisSchema = z.enum(['horizontal', 'vertical', 'diagonal-down',
 export const LineArrowSchema = z.enum(['none', 'end', 'both']);
 /** Free-standing line / arrow / divider (spec 01 §4.4). Defaults (`horizontal`, `none`) are implied, not stored. */
 export const LineDataSchema = z
-  .object({ axis: LineAxisSchema.optional(), arrow: LineArrowSchema.optional() })
+  .object({
+    axis: LineAxisSchema.optional(),
+    arrow: LineArrowSchema.optional(),
+    /** Vertices in percent of the node's bounds so moving and resizing preserve its silhouette. */
+    points: z
+      .array(z.tuple([z.number().min(0).max(100), z.number().min(0).max(100)]))
+      .min(2)
+      .max(128)
+      .optional(),
+    closed: z.boolean().optional(),
+    smooth: z.boolean().optional(),
+  })
   .strict();
 export type LineData = z.infer<typeof LineDataSchema>;
 

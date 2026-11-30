@@ -10,7 +10,7 @@ import {
   type ElementMeta,
 } from '../schema/elements';
 import { SELF_LOOP_EDGE_TYPES } from '../schema/enums';
-import type { Cell, Point, Size } from '../schema/geometry';
+import type { Cell, Point, Rect, Size } from '../schema/geometry';
 import type { StyleTokens } from '../schema/style';
 import type {
   Action,
@@ -174,15 +174,25 @@ const pinActions = (byPinned: Map<boolean, Id[]>): Action[] =>
 // nodes
 // ---------------------------------------------------------------------------
 
+function placeMark(ctx: ApplyContext, node: DiagramNode, bounds: Rect): void {
+  if (ctx.diagram.layout.algorithm !== 'manual') {
+    throw new ApplyError('E_INVALID_ACTION', 'Explicit bounds require layout.algorithm="manual".');
+  }
+  node.position = { x: bounds.x, y: bounds.y };
+  node.size = { w: bounds.w, h: bounds.h };
+  node.pinned = true;
+}
+
 function addNode(ctx: ApplyContext, action: ActionOf<'addNode'>): Action[] {
   const { draft } = ctx;
-  const { near, ...input } = action.node;
+  const { near, bounds, ...input } = action.node;
   const parent = input.parent ?? null;
   draft.requireFree(input.id);
   if (parent !== null) draft.requireGroup(parent, 'parent');
   if (near !== undefined) draft.requireNode(near, 'near');
 
   const node: DiagramNode = { ...input, parent, pinned: false, meta: newMeta(ctx) };
+  if (bounds) placeMark(ctx, node, bounds);
   validateElement(DiagramNodeSchema, node, `node "${node.id}"`);
   draft.addNode(node);
   if (near !== undefined) ctx.hints[node.id] = near;
@@ -192,11 +202,23 @@ function addNode(ctx: ApplyContext, action: ActionOf<'addNode'>): Action[] {
 
 function updateNode(ctx: ApplyContext, action: ActionOf<'updateNode'>): Action[] {
   const current = ctx.draft.requireNode(action.id);
-  const { next, inverse } = mergePatch(current, action.patch);
+  const { bounds, ...patch } = action.patch;
+  const { next, inverse } = mergePatch(current, patch);
   next.meta = bump(current.meta, ctx.now);
   const inverseActions: Action[] = [
     { op: 'updateNode', id: action.id, patch: inverse as ActionOf<'updateNode'>['patch'] },
   ];
+  if (bounds) {
+    placeMark(ctx, next, bounds);
+    inverseActions.push(
+      {
+        ...emptyLayout(),
+        positions: { [next.id]: current.position ?? null },
+        sizes: { [next.id]: current.size ?? null },
+      },
+      { op: 'pinNodes', ids: [next.id], pinned: current.pinned },
+    );
+  }
   // A new cell makes the old pixels meaningless (spec 02 §4.2); pinned nodes stay where the user put them.
   if (action.patch.cell !== undefined && !sameCell(current.cell, next.cell)) {
     ctx.structural = true;

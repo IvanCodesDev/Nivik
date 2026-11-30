@@ -102,7 +102,7 @@ export async function mountExcalidraw(
             viewBackgroundColor: opts.background ?? DEFAULT_BACKGROUND,
             currentItemRoughness: initial.theme.strokeStyle === 'sketch' ? 1 : 0,
           },
-          scrollToContent: true,
+          scrollToContent: false,
         },
         theme: opts.theme,
         langCode: opts.locale,
@@ -152,6 +152,8 @@ export async function mountExcalidraw(
       ? api.getSceneElements().filter((el) => ids.includes(mainOf(el.id) ?? ''))
       : api.getSceneElements();
 
+  let unsubscribeInitialFit: (() => void) | undefined;
+  let initialFitFrame: number | undefined;
   const session: LiveSession = {
     async apply(patch: RendererPatch) {
       const previous = diagram;
@@ -248,6 +250,8 @@ export async function mountExcalidraw(
       api.updateScene({ appState: { viewModeEnabled: v } });
     },
     destroy() {
+      unsubscribeInitialFit?.();
+      if (initialFitFrame !== undefined) cancelAnimationFrame(initialFitFrame);
       queue.dispose();
       session.clearHighlight();
       overlay.destroy();
@@ -259,6 +263,22 @@ export async function mountExcalidraw(
       }, 0);
     },
   };
+  if (initial.nodes.length || initial.groups.length || initial.edges.length) {
+    // Excalidraw restores initialData asynchronously. Fit the loaded scene once its viewport
+    // exists, then release the listener so subsequent user zoom and pan remain theirs.
+    const fitLoadedScene = () => {
+      const state = api.getAppState();
+      if (state.isLoading || !state.width || !state.height || !api.getSceneElements().length)
+        return;
+      unsubscribeInitialFit?.();
+      unsubscribeInitialFit = undefined;
+      initialFitFrame = requestAnimationFrame(
+        () => void session.fit(undefined, { animate: false }),
+      );
+    };
+    unsubscribeInitialFit = api.onChange(fitLoadedScene);
+    fitLoadedScene();
+  }
   hooks.onReady?.();
   return session;
 }

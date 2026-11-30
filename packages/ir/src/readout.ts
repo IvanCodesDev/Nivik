@@ -83,7 +83,7 @@ export function toReadout(d: Diagram, opts: ReadoutOptions = {}): Readout {
   let settings: Settings = {
     scope,
     selection: opts.selection ?? (scope === 'all' ? [] : scope.selection),
-    includeGeometry: opts.includeGeometry ?? false,
+    includeGeometry: opts.includeGeometry ?? d.layout.algorithm === 'manual',
     includeDescriptions: opts.includeDescriptions ?? false,
     includeNotes: opts.includeNotes ?? true,
     includeSiblings: opts.includeSiblings ?? true,

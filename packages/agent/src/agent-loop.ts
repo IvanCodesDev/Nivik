@@ -33,7 +33,7 @@ export interface LoopAgentOptions {
   /** Builds the system prompt; the default is spec 05 §4.3 (`buildSystemPrompt`). */
   system?(input: SystemPromptInput): string;
   keepRecentSteps?: number;
-  /** Sub-agent call timeout; default 30 s. */
+  /** Override the default review/critique deadlines (90 s for manual scenes, otherwise 30 s). */
   subagentTimeoutMs?: number;
   /** Runtime-only tools to register alongside the core diagram tools for each run. */
   tools?(context: ToolContext, options: { signal: AbortSignal }): ToolSet;

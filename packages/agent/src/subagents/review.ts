@@ -23,14 +23,15 @@ export interface SubagentDeps {
 
 const REVIEW_SYSTEM = [
   'You review a structured diagram another agent just edited for a person. You only read; you never edit.',
-  'Check, in this order: missing elements the request implies; orphan nodes; illegal or missing connections; groups that mix unrelated things; generic components unrelated to the subject; labels that duplicate nearby text or obscure the main path; whether the result matches the request.',
+  'For relationship diagrams trace the main path, check arrow direction, missing relationships and redundant groups. For a drawing check focal silhouette, layering and requested spatial relationships; separate or overlapping marks can be intentional. For data charts check values, scale and units against the brief. Judge only what is visible in the Readout. For a local edit check that unrelated content was preserved.',
+  'For a labelled illustration, match each caption to the visible shapes in its spatial column or row. Trace their back-to-front fills and overlaid outlines (path coordinates are percentages of their own bounds). Compare the resulting colour, shape and orientation with the caption. Element ids are handles, not evidence of what a shape depicts. For a mismatch identify the caption and the marks involved.',
   'Report at most 10 issues, each with a severity (info / warning / error), a one-sentence message and the ids involved. Say intentMatch: yes / partial / no.',
   'Do not invent problems; an empty list with intentMatch "yes" is a valid answer.',
 ].join('\n');
 
 const CRITIQUE_SYSTEM = [
   'You critique a plan for editing a structured diagram before it is executed. You only read.',
-  'Check: does the diagram type and layout strategy fit the request (position carries meaning → grid; connections drive position → layered / radial; interactions over time → sequence)? Are the steps complete and in a sensible order? Is the estimated size plausible? Is anything in the request ignored?',
+  'Check whether the layout expresses the requested relationships and the steps address the request. An overview should fit one readable view. Identify detail to merge or omit if it distracts from the main path; retain any detail the person explicitly requested.',
   'Report at most 10 issues with severity, message and no ids (ids: []). Say intentMatch: yes / partial / no.',
 ].join('\n');
 
@@ -38,6 +39,7 @@ async function call(
   deps: SubagentDeps,
   system: string,
   prompt: string,
+  visualReview = false,
 ): Promise<SubagentCall<ReviewOutput>> {
   try {
     const result = await generateText({
@@ -47,7 +49,9 @@ async function call(
       output: Output.object({ schema: ReviewOutputSchema }),
       maxRetries: 0,
       abortSignal: deps.signal,
-      timeout: deps.timeoutMs ?? 30_000,
+      // Keep the fast review bounded even on reasoning models interpreting a multilayer scene.
+      ...(visualReview && { providerOptions: { deepseek: { reasoningEffort: 'low' } } }),
+      timeout: deps.timeoutMs ?? (visualReview ? 90_000 : 30_000),
     });
     if (deps.signal.aborted) throw new RunError('E_ABORTED', 'Run cancelled');
     return {
@@ -70,7 +74,12 @@ export function reviewDiagram(
   deps: SubagentDeps,
   input: { diagram: Diagram; request: string; focus?: string },
 ): Promise<SubagentCall<ReviewOutput>> {
-  const readout = toReadout(input.diagram, { includeNotes: true, maxTokens: 6_000 }).text;
+  const manual = input.diagram.layout.algorithm === 'manual';
+  const readout = toReadout(input.diagram, {
+    includeNotes: true,
+    includeAppearance: manual,
+    maxTokens: 6_000,
+  }).text;
   const prompt = [
     '## The person asked',
     input.request,
@@ -78,7 +87,7 @@ export function reviewDiagram(
     '## Diagram after the edit',
     readout,
   ].join('\n');
-  return call(deps, REVIEW_SYSTEM, prompt);
+  return call(deps, REVIEW_SYSTEM, prompt, manual);
 }
 
 /** Design §3 `critiquePlan`: the same shape of call, aimed at the plan instead of the result. */

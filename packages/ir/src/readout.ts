@@ -1,7 +1,7 @@
 import { type DiagramIndex, descendantsOf, indexDiagram, neighborhood } from './helpers';
 import type { Id } from './ids';
 import { qualityIssues } from './quality';
-import type { Cell, Diagram, DiagramEdge, DiagramGroup, DiagramNode } from './schema';
+import type { Cell, Diagram, DiagramEdge, DiagramGroup, DiagramNode, LineData } from './schema';
 
 export type ReadoutScope = 'all' | { selection: Id[]; hops: 1 | 2 };
 
@@ -12,6 +12,8 @@ export interface ReadoutOptions {
   selection?: Id[];
   /** Emit `@x,y wxh` for placed nodes (layout-related intents only). */
   includeGeometry?: boolean;
+  /** Include node paint order, colours and path shape for a visual review or an explicit lookup. */
+  includeAppearance?: boolean;
   /** Emit `desc="…"` (≤ 80 chars). Default false. */
   includeDescriptions?: boolean;
   /** Emit `## notes` (validation warnings, annotation count). Default true. */
@@ -24,7 +26,7 @@ export interface ReadoutOptions {
   annotations?: number;
 }
 
-export type ReadoutDegradation = 'descriptions' | 'notes' | 'hops' | 'siblings';
+export type ReadoutDegradation = 'descriptions' | 'pathPoints' | 'notes' | 'hops' | 'siblings';
 
 export interface Readout {
   text: string;
@@ -42,6 +44,8 @@ interface Settings {
   scope: ReadoutScope;
   selection: Id[];
   includeGeometry: boolean;
+  includeAppearance: boolean;
+  includePathPoints: boolean;
   includeDescriptions: boolean;
   includeNotes: boolean;
   includeSiblings: boolean;
@@ -62,6 +66,7 @@ export function estimateTokens(text: string): number {
 
 const DEGRADATIONS: [ReadoutDegradation, (s: Settings) => Settings | null][] = [
   ['descriptions', (s) => (s.includeDescriptions ? { ...s, includeDescriptions: false } : null)],
+  ['pathPoints', (s) => (s.includePathPoints ? { ...s, includePathPoints: false } : null)],
   ['notes', (s) => (s.includeNotes ? { ...s, includeNotes: false } : null)],
   [
     'hops',
@@ -84,6 +89,10 @@ export function toReadout(d: Diagram, opts: ReadoutOptions = {}): Readout {
     scope,
     selection: opts.selection ?? (scope === 'all' ? [] : scope.selection),
     includeGeometry: opts.includeGeometry ?? d.layout.algorithm === 'manual',
+    includeAppearance: opts.includeAppearance ?? false,
+    includePathPoints: Boolean(
+      opts.includeAppearance && d.nodes.some((n) => n.type === 'line' && n.data?.points),
+    ),
     includeDescriptions: opts.includeDescriptions ?? false,
     includeNotes: opts.includeNotes ?? true,
     includeSiblings: opts.includeSiblings ?? true,
@@ -155,6 +164,7 @@ function render(d: Diagram, s: Settings): Omit<Readout, 'truncated' | 'degraded'
   let header =
     `# ${oneLine(d.name)} | type=${d.type}${layoutTag} | v=${d.version}` +
     ` | nodes=${d.nodes.length} edges=${d.edges.length} groups=${d.groups.length}`;
+  if (s.includeAppearance) header += ` | theme=${d.theme.preset}`;
   if (s.scope !== 'all') {
     const hops = s.scope.hops;
     header += ` | scope=selection+${hops}hop${hops > 1 ? 's' : ''} shown nodes=${shownNodes.size} edges=${shownEdges.length}`;
@@ -176,7 +186,12 @@ function render(d: Diagram, s: Settings): Omit<Readout, 'truncated' | 'degraded'
     const extra = nodeExtraLine(n);
     if (extra) nodeLines.push(extra);
   }
-  if (nodeLines.length) out.push('## nodes', ...nodeLines);
+  if (nodeLines.length) {
+    out.push(
+      s.includeAppearance ? '## nodes (back to front, x right, y down)' : '## nodes',
+      ...nodeLines,
+    );
+  }
 
   // --- edges --------------------------------------------------------------------------------
   if (shownEdges.length) out.push('## edges', ...shownEdges.map(edgeLine));
@@ -265,7 +280,43 @@ function nodeLine(n: DiagramNode, s: Settings, showCells: boolean): string {
     if (n.size) geometry += ` ${Math.round(n.size.w)}x${Math.round(n.size.h)}`;
     parts.push(geometry);
   }
+  if (s.includeAppearance) parts.push(...appearance(n, s.includePathPoints));
   return parts.join(' ');
+}
+
+function appearance(n: DiagramNode, includePathPoints: boolean): string[] {
+  const parts: string[] = [];
+  const style = n.style;
+  if (style?.palette) parts.push(`palette=${style.palette}`);
+  if (n.label && style?.override?.text) parts.push(`ink=${style.override.text}`);
+  if (n.type === 'text') return parts;
+
+  const path = n.type === 'line' ? (n.data as LineData | undefined) : undefined;
+  const filledPath = path?.points && path.closed && (path.arrow ?? 'none') === 'none';
+  if (n.type === 'line' && !filledPath) parts.push('fill=none');
+  else {
+    const fill = style?.override?.fill ?? style?.fill;
+    if (fill) parts.push(`fill=${fill}`);
+    if (style?.override?.fill && style.fill === 'translucent') parts.push('translucent');
+  }
+  if (style?.override?.stroke) parts.push(`stroke=${style.override.stroke}`);
+  if (path?.points?.length) {
+    parts.push(path.closed ? 'closed' : 'open');
+    if (path.smooth) parts.push('smooth');
+    if (!includePathPoints) return parts;
+    // Sample in drawing order. The coordinates are percentages of the bounds printed above.
+    const points = path.points;
+    const sample =
+      points.length <= 7
+        ? points
+        : Array.from(
+            { length: 7 },
+            (_, i) => points[Math.round((i * (points.length - 1)) / 6)],
+          ).filter((point) => point !== undefined);
+    const outline = sample.map(([x, y]) => `${Math.round(x)},${Math.round(y)}`);
+    parts.push(`${sample.length < points.length ? 'sample' : 'path'}%=${outline.join(' ')}`);
+  }
+  return parts;
 }
 
 interface EntityColumn {

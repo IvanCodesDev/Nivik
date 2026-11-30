@@ -97,6 +97,38 @@ describe('validateDiagram — quality warnings', () => {
     expect(warnings(d, 'W_LABEL_TOO_LONG').map((issue) => issue.ids)).toEqual([['long'], ['tall']]);
   });
 
+  it.each(['illustration', 'chart', 'custom-scene'])(
+    'checks overlapping text on a manual %s while allowing layered paint',
+    (type) => {
+      const unit = node('unit', '°C', { type: 'text', ...box(136, 110, 21, 25) });
+      const d = diagram({
+        type,
+        layout: { ...grid, algorithm: 'manual' },
+        nodes: [
+          node('paper', '', { type: 'box', ...box(0, 0, 400, 300) }),
+          node('disc', '', { type: 'ellipse', ...box(30, 20, 140, 140) }),
+          node('shade', '', { type: 'line', ...box(30, 20, 70, 140) }),
+          node('subtitle', '周一至周五', { type: 'text', ...box(80, 104, 200, 25) }),
+          unit,
+        ],
+      });
+      expect(warnings(d)).toEqual([
+        expect.objectContaining({ code: 'W_TEXT_OVERLAP', ids: ['subtitle', 'unit'] }),
+      ]);
+      unit.position = { x: 136, y: 129 };
+      expect(warnings(d)).toEqual([]);
+    },
+  );
+
+  it('keeps overlap warnings for manually positioned graph nodes', () => {
+    const d = diagram({
+      layout: { ...grid, algorithm: 'manual' },
+      nodes: [node('a', 'API', box(0, 0)), node('b', '', box(40, 0))],
+      edges: [edge('request', 'a', 'b')],
+    });
+    expect(warnings(d, 'W_OVERLAP')).toHaveLength(1);
+  });
+
   it('W_EMPTY_GROUP for groups without nodes or nested groups', () => {
     const d = diagram({
       nodes: [node('a', 'A', { parent: 'full' }), node('b', 'B')],

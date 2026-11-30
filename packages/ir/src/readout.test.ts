@@ -35,6 +35,48 @@ orders pay`;
 const lines = (text: string) => text.split('\n');
 
 describe('toReadout — syntax', () => {
+  it('describes visible paint, normalized path vertices and node stacking on request', () => {
+    const path = {
+      points: [
+        [100, 0],
+        [0, 50],
+        [100, 100],
+      ],
+      closed: true,
+      smooth: true,
+    };
+    const d = diagram({
+      nodes: [
+        node('disc', '', {
+          type: 'ellipse',
+          style: { override: { fill: '#202840' } },
+          position: { x: 20, y: 40 },
+          size: { w: 100, h: 100 },
+        }),
+        node('mask', '', {
+          type: 'line',
+          style: { override: { fill: '#fff4b2' } },
+          data: path,
+          position: { x: 20, y: 40 },
+          size: { w: 50, h: 100 },
+        }),
+        node('caption', 'Phase', { type: 'text', style: { override: { text: '#fab123' } } }),
+      ],
+    });
+    const read = () => toReadout(d, { includeGeometry: true, includeAppearance: true }).text;
+    expect(read()).toContain('## nodes (back to front');
+    expect(read()).toMatch(
+      /disc .*@20,40 100x100 fill=#202840\nnode mask .*@20,40 50x100 fill=#fff4b2 closed smooth path%=100,0 0,50 100,100/,
+    );
+    expect(read()).toContain('ink=#fab123');
+    const compact = toReadout(d, { includeAppearance: true, maxTokens: 1 });
+    expect(compact.degraded).toContain('pathPoints');
+    expect(compact.text).toContain('fill=#fff4b2 closed smooth');
+    expect(compact.text).not.toContain('path%=');
+    path.closed = false;
+    expect(read()).toContain('fill=none open');
+    expect(toReadout(d).text).not.toContain('path%');
+  });
   it('reproduces the spec §7.4 example byte for byte', () => {
     const readout = toReadout(orderPlatform(), { selection: ['orders', 'pay'] });
     expect(readout.text).toBe(SPEC_EXAMPLE);

@@ -44,7 +44,7 @@ export function qualityIssues(d: Diagram): ValidationIssue[] {
   return [
     ...orphanNodes(d, index),
     ...duplicateEdges(d),
-    ...overlaps(d),
+    ...overlaps(d, index),
     ...longLabels(d),
     ...emptyGroups(d, index),
     ...groupEscapes(d, index),
@@ -78,8 +78,12 @@ function duplicateEdges(d: Diagram): ValidationIssue[] {
     .map((ids) => warn('W_DUPLICATE_EDGE', ids, `Edges ${ids.join(', ')} are duplicates`));
 }
 
-function overlaps(d: Diagram): ValidationIssue[] {
+function overlaps(d: Diagram, index: DiagramIndex): ValidationIssue[] {
+  const manual = d.layout.algorithm === 'manual';
   const placed = d.nodes.flatMap((n) => {
+    // Unlabelled, unconnected shapes are paint on a manual canvas. Their bounding boxes
+    // intersect for backgrounds, cutouts, paths and shading, regardless of the diagram's name.
+    if (manual && !n.label.trim() && !index.edgesByNode.has(n.id) && !n.role) return [];
     const rect = rectOf(n);
     return rect ? [{ node: n, rect }] : [];
   });
@@ -88,15 +92,20 @@ function overlaps(d: Diagram): ValidationIssue[] {
     for (let j = i + 1; j < placed.length; j += 1) {
       const a = placed[i];
       const b = placed[j];
-      if (!a || !b || a.node.parent !== b.node.parent) continue;
+      if (!a || !b) continue;
+      const textPair = manual && a.node.type === 'text' && b.node.type === 'text';
+      if (!textPair && a.node.parent !== b.node.parent) continue;
       // Explicitly intersecting cells are intentional overlap (venn, callouts): not a defect.
-      if (a.node.cell && b.node.cell && cellsIntersect(a.node.cell, b.node.cell)) continue;
+      if (!manual && a.node.cell && b.node.cell && cellsIntersect(a.node.cell, b.node.cell))
+        continue;
       if (rectsIntersect(a.rect, b.rect)) {
         issues.push(
           warn(
-            'W_OVERLAP',
+            textPair ? 'W_TEXT_OVERLAP' : 'W_OVERLAP',
             [a.node.id, b.node.id],
-            `Nodes ${nameOf(a.node)} and ${nameOf(b.node)} overlap`,
+            textPair
+              ? `Text bounds of ${nameOf(a.node)} and ${nameOf(b.node)} overlap`
+              : `Nodes ${nameOf(a.node)} and ${nameOf(b.node)} overlap`,
           ),
         );
       }

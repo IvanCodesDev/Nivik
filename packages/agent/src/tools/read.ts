@@ -101,6 +101,7 @@ export function describe(
   const readout = toReadout(diagram, {
     scope: { selection: Array.from(new Set(nodeIds)), hops: input.hops === 0 ? 1 : 2 },
     includeNotes: false,
+    includeAppearance: diagram.layout.algorithm === 'manual',
     includeDescriptions: true,
     includeSiblings: input.hops !== 0,
     maxTokens: 1_500,

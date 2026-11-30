@@ -295,6 +295,7 @@ exports[`toExcalidraw (spec 04 §6.2, §11) > projects the laid-out order platfo
     "label": {
       "fontFamily": 6,
       "fontSize": 16,
+      "strokeColor": "#3a3d48",
       "text": "HTTPS",
     },
     "points": [
@@ -312,7 +313,7 @@ exports[`toExcalidraw (spec 04 §6.2, §11) > projects the laid-out order platfo
       "id": "web",
     },
     "startArrowhead": null,
-    "strokeColor": "#cfd1d9",
+    "strokeColor": "#858791",
     "strokeStyle": "solid",
     "strokeWidth": 1,
     "type": "arrow",
@@ -335,6 +336,7 @@ exports[`toExcalidraw (spec 04 §6.2, §11) > projects the laid-out order platfo
     "label": {
       "fontFamily": 6,
       "fontSize": 16,
+      "strokeColor": "#3a3d48",
       "text": "REST",
     },
     "points": [
@@ -352,7 +354,7 @@ exports[`toExcalidraw (spec 04 §6.2, §11) > projects the laid-out order platfo
       "id": "gw",
     },
     "startArrowhead": null,
-    "strokeColor": "#cfd1d9",
+    "strokeColor": "#858791",
     "strokeStyle": "solid",
     "strokeWidth": 1,
     "type": "arrow",
@@ -375,6 +377,7 @@ exports[`toExcalidraw (spec 04 §6.2, §11) > projects the laid-out order platfo
     "label": {
       "fontFamily": 6,
       "fontSize": 16,
+      "strokeColor": "#3a3d48",
       "text": "REST",
     },
     "points": [
@@ -392,7 +395,7 @@ exports[`toExcalidraw (spec 04 §6.2, §11) > projects the laid-out order platfo
       "id": "gw",
     },
     "startArrowhead": null,
-    "strokeColor": "#cfd1d9",
+    "strokeColor": "#858791",
     "strokeStyle": "solid",
     "strokeWidth": 1,
     "type": "arrow",
@@ -415,6 +418,7 @@ exports[`toExcalidraw (spec 04 §6.2, §11) > projects the laid-out order platfo
     "label": {
       "fontFamily": 6,
       "fontSize": 16,
+      "strokeColor": "#3a3d48",
       "text": "gRPC",
     },
     "points": [
@@ -432,7 +436,7 @@ exports[`toExcalidraw (spec 04 §6.2, §11) > projects the laid-out order platfo
       "id": "orders",
     },
     "startArrowhead": null,
-    "strokeColor": "#cfd1d9",
+    "strokeColor": "#858791",
     "strokeStyle": "solid",
     "strokeWidth": 1,
     "type": "arrow",
@@ -455,6 +459,7 @@ exports[`toExcalidraw (spec 04 §6.2, §11) > projects the laid-out order platfo
     "label": {
       "fontFamily": 6,
       "fontSize": 16,
+      "strokeColor": "#3a3d48",
       "text": "OrderCreated",
     },
     "points": [
@@ -472,7 +477,7 @@ exports[`toExcalidraw (spec 04 §6.2, §11) > projects the laid-out order platfo
       "id": "orders",
     },
     "startArrowhead": null,
-    "strokeColor": "#cfd1d9",
+    "strokeColor": "#858791",
     "strokeStyle": "dashed",
     "strokeWidth": 1,
     "type": "arrow",
@@ -507,7 +512,7 @@ exports[`toExcalidraw (spec 04 §6.2, §11) > projects the laid-out order platfo
       "id": "users",
     },
     "startArrowhead": null,
-    "strokeColor": "#cfd1d9",
+    "strokeColor": "#858791",
     "strokeStyle": "solid",
     "strokeWidth": 1,
     "type": "arrow",
@@ -542,7 +547,7 @@ exports[`toExcalidraw (spec 04 §6.2, §11) > projects the laid-out order platfo
       "id": "orders",
     },
     "startArrowhead": null,
-    "strokeColor": "#cfd1d9",
+    "strokeColor": "#858791",
     "strokeStyle": "solid",
     "strokeWidth": 1,
     "type": "arrow",
@@ -577,7 +582,7 @@ exports[`toExcalidraw (spec 04 §6.2, §11) > projects the laid-out order platfo
       "id": "users",
     },
     "startArrowhead": null,
-    "strokeColor": "#cfd1d9",
+    "strokeColor": "#858791",
     "strokeStyle": "dotted",
     "strokeWidth": 1,
     "type": "arrow",
@@ -600,6 +605,7 @@ exports[`toExcalidraw (spec 04 §6.2, §11) > projects the laid-out order platfo
     "label": {
       "fontFamily": 6,
       "fontSize": 16,
+      "strokeColor": "#3a3d48",
       "text": "HTTPS",
     },
     "points": [
@@ -617,7 +623,7 @@ exports[`toExcalidraw (spec 04 §6.2, §11) > projects the laid-out order platfo
       "id": "pay",
     },
     "startArrowhead": null,
-    "strokeColor": "#cfd1d9",
+    "strokeColor": "#858791",
     "strokeStyle": "solid",
     "strokeWidth": 1,
     "type": "arrow",
@@ -640,6 +646,7 @@ exports[`toExcalidraw (spec 04 §6.2, §11) > projects the laid-out order platfo
     "label": {
       "fontFamily": 6,
       "fontSize": 16,
+      "strokeColor": "#3a3d48",
       "text": "consume",
     },
     "points": [
@@ -657,7 +664,7 @@ exports[`toExcalidraw (spec 04 §6.2, §11) > projects the laid-out order platfo
       "id": "mq",
     },
     "startArrowhead": null,
-    "strokeColor": "#cfd1d9",
+    "strokeColor": "#858791",
     "strokeStyle": "dashed",
     "strokeWidth": 1,
     "type": "arrow",

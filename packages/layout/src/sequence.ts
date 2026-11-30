@@ -49,12 +49,17 @@ export function layoutSequence(d: Diagram, sizes: SizeMap): Geometry {
     .map((n, i) => ({ n, key: orderOf(n.data) ?? 1_000 + (firstSeen.get(n.id) ?? 1_000 + i) }))
     .filter(({ n }) => n.type === 'participant' && !frozen(n))
     .sort((a, b) => a.key - b.key);
-  for (const [i, { n }] of participants.entries()) {
-    g.positions.set(n.id, { x: M.leftX + i * (M.headerW + M.gapX), y: M.topY });
-    g.sizes.set(n.id, sizes.get(n.id) ?? { w: M.headerW, h: M.headerH });
+  let headerX: number = M.leftX;
+  let headerBottom: number = M.topY + M.headerH;
+  for (const { n } of participants) {
+    const size = sizes.get(n.id) ?? { w: M.headerW, h: M.headerH };
+    g.positions.set(n.id, { x: headerX, y: M.topY });
+    g.sizes.set(n.id, size);
+    headerX += size.w + M.gapX;
+    headerBottom = Math.max(headerBottom, M.topY + size.h);
   }
 
-  const messageY = (k: number) => M.topY + M.headerH + M.firstMsgOffset + k * M.msgGap;
+  const messageY = (k: number) => headerBottom + M.firstMsgOffset + k * M.msgGap;
   const lastY = messageY(Math.max(0, messages.length - 1));
 
   // Notes, lines and anything else line up under the last message.

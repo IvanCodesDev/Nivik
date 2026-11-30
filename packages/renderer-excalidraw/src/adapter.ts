@@ -23,7 +23,7 @@ import { RENDERER_ID } from './constants';
 import { parseScene, serializeScene } from './file';
 import { fromExcalidraw } from './from-excalidraw';
 import { mountExcalidraw } from './live';
-import { toExcalidraw } from './to-excalidraw';
+import { projectScene } from './to-excalidraw';
 
 /** Spec 04 §2.2 / §4: what the Excalidraw adapter can do. */
 export const capabilities: RendererCapabilities = {
@@ -147,8 +147,8 @@ export async function importDocument(
 /** Spec 04 §6.5 export: browser only — the skeletons are expanded by the Excalidraw bundle. */
 export async function exportDocument(d: Diagram, opts: { ids?: Id[] } = {}): Promise<ExportResult> {
   const { convertToExcalidrawElements } = await import('@excalidraw/excalidraw');
-  const { elements, fidelity } = toExcalidraw(d, opts);
-  const text = serializeScene(convertToExcalidrawElements(elements, { regenerateIds: false }));
+  const { elements, fidelity } = projectScene(d, convertToExcalidrawElements, opts.ids);
+  const text = serializeScene(elements);
   return {
     blob: new Blob([text], { type: 'application/json' }),
     filename: `${d.name}.excalidraw`,

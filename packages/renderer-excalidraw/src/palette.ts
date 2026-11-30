@@ -32,15 +32,18 @@ const paletteOf = (theme: ThemeSpec, style: StyleTokens | undefined): Palette =>
 export function colorsFor(theme: ThemeSpec, style: StyleTokens | undefined): ExcalidrawStyle {
   const colors = PALETTES[paletteOf(theme, style)];
   const emphasis = style?.emphasis ?? 'default';
-  let strokeColor = colors.stroke;
+  const sketch = theme.strokeStyle === 'sketch';
+  let strokeColor = sketch ? mixHex(colors.stroke, colors.text) : colors.stroke;
   if (emphasis === 'muted') strokeColor = mixHex(colors.fill, colors.stroke);
   if (emphasis === 'strong' || theme.preset === 'nivik-contrast') strokeColor = colors.text;
-  const sketch = theme.strokeStyle === 'sketch';
+  const fill =
+    sketch && paletteOf(theme, style) !== 'neutral'
+      ? mixHex(colors.fill, mixHex(colors.fill, colors.stroke))
+      : colors.fill;
   return {
     strokeColor: style?.override?.stroke ?? strokeColor,
-    backgroundColor:
-      style?.override?.fill ?? (style?.fill === 'none' ? 'transparent' : colors.fill),
-    strokeWidth: emphasis === 'strong' ? 2 : 1,
+    backgroundColor: style?.override?.fill ?? (style?.fill === 'none' ? 'transparent' : fill),
+    strokeWidth: emphasis === 'strong' || sketch ? 2 : 1,
     strokeStyle: style?.stroke ?? 'solid',
     opacity: style?.fill === 'translucent' ? 50 : 100,
     roughness: sketch ? 1 : 0,

@@ -18,12 +18,13 @@ import { SEQUENCE_METRICS, straightRoute } from '@nivik/layout';
 import {
   emptyFidelity,
   type FidelityReport,
+  mainOf,
   type NativePart,
   partId,
   tagOf,
 } from '@nivik/renderer-core';
 import { FONT_PX, ROUNDNESS } from './constants';
-import { colorsFor, type ExcalidrawStyle, textColorFor } from './palette';
+import { colorsFor, type ExcalidrawStyle, mixHex, textColorFor } from './palette';
 
 type Skeleton = ExcalidrawElementSkeleton;
 type LocalPoints = ExcalidrawLinearElement['points'];
@@ -56,6 +57,36 @@ const shapeStyle = (s: ExcalidrawStyle) => ({
 export interface ToExcalidrawResult {
   elements: Skeleton[];
   fidelity: FidelityReport;
+}
+
+/** Expand bindings with their endpoints present. The native converter assigns every arrow to
+ * the last frame touching it, clipping cross-frame arrows. Only a shared frame owns an edge. */
+export function projectScene(
+  d: Diagram,
+  convert: typeof import('@excalidraw/excalidraw').convertToExcalidrawElements,
+  ids?: readonly Id[],
+) {
+  const { elements, fidelity } = toExcalidraw(d);
+  const index = indexDiagram(d);
+  const frames = new Map<Id, Id | null>();
+  for (const el of [...d.nodes, ...d.groups]) {
+    let parent = el.parent;
+    while (parent && index.groups.get(parent)?.parent)
+      parent = index.groups.get(parent)?.parent ?? null;
+    frames.set(el.id, parent);
+  }
+  for (const e of d.edges) {
+    const source = frames.get(e.source);
+    frames.set(e.id, source === frames.get(e.target) ? (source ?? null) : null);
+  }
+  const selected = ids ? new Set(ids) : null;
+  const expanded = convert(elements, { regenerateIds: false }).flatMap((el) => {
+    const id = mainOf(el.type === 'text' && el.containerId ? el.containerId : el.id);
+    if (!id || (selected && !selected.has(id))) return [];
+    const frameId = frames.get(id) ?? null;
+    return [frameId === el.frameId ? el : { ...el, frameId }];
+  });
+  return { elements: expanded, fidelity };
 }
 
 /**
@@ -339,12 +370,14 @@ function edgeSkeleton(e: DiagramEdge, d: Diagram, rects: ReadonlyMap<Id, Rect>):
       ? {
           label: {
             text: e.label,
+            strokeColor: textColorFor(d.theme, e.style),
             fontSize: FONT_PX[d.theme.fontScale] - 4,
             fontFamily: style.fontFamily,
           },
         }
       : {}),
-    strokeColor: style.strokeColor,
+    strokeColor:
+      e.style?.override?.stroke ?? mixHex(style.strokeColor, textColorFor(d.theme, e.style)),
     strokeWidth: style.strokeWidth,
     strokeStyle: style.strokeStyle,
     roughness: style.roughness,
@@ -377,17 +410,18 @@ function groupSkeletons(
         height: rect.h,
         roundness: { type: ROUNDNESS.ADAPTIVE_RADIUS },
         strokeColor: style.strokeColor,
-        backgroundColor: style.backgroundColor,
+        backgroundColor: 'transparent',
         fillStyle: 'solid',
         strokeWidth: 1,
         strokeStyle: 'dashed',
         roughness: style.roughness,
-        opacity: 40,
+        opacity: 100,
         locked: true,
         ...(g.label
           ? {
               label: {
                 text: g.label,
+                strokeColor: textColorFor(d.theme, g.style),
                 fontSize: FONT_PX[d.theme.fontScale] - 4,
                 fontFamily: style.fontFamily,
                 textAlign: 'left',

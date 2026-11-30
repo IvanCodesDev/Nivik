@@ -86,7 +86,7 @@ describe('defaults', () => {
       edgeRouting: 'orthogonal',
       autoLayout: true,
     });
-    expect(parsed.theme).toEqual({ preset: 'nivik-soft', strokeStyle: 'clean', fontScale: 'm' });
+    expect(parsed.theme).toEqual({ preset: 'nivik-soft', strokeStyle: 'sketch', fontScale: 'm' });
     expect(parsed.renderer).toEqual({ preferred: 'excalidraw', state: {} });
     expect(parsed.sources).toEqual([]);
   });

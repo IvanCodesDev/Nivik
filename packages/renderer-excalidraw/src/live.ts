@@ -19,7 +19,7 @@ import { FONT_CSS } from './constants';
 import { fromExcalidraw } from './from-excalidraw';
 import { canvasTextWidth, createExcalidrawMeasurer } from './measurer';
 import { mergeById } from './merge';
-import { toExcalidraw } from './to-excalidraw';
+import { projectScene } from './to-excalidraw';
 
 /** Excalidraw's own canvas colour, used when the host expresses no preference. */
 const DEFAULT_BACKGROUND = '#ffffff';
@@ -69,9 +69,7 @@ export async function mountExcalidraw(
     canvasTextWidth(doc, FONT_CSS[initial.theme.strokeStyle]) ?? undefined,
   );
   const project = (d: Diagram, ids?: Id[]) =>
-    convertToExcalidrawElements(toExcalidraw(d, ids ? { ids } : {}).elements, {
-      regenerateIds: false,
-    });
+    projectScene(d, convertToExcalidrawElements, ids).elements;
   const redrawHighlight = () => {
     if (highlight) overlay.render(highlightShapes(diagram, highlight.input, viewport));
   };
@@ -100,7 +98,10 @@ export async function mountExcalidraw(
         excalidrawAPI: resolve,
         initialData: {
           elements: project(initial),
-          appState: { viewBackgroundColor: opts.background ?? DEFAULT_BACKGROUND },
+          appState: {
+            viewBackgroundColor: opts.background ?? DEFAULT_BACKGROUND,
+            currentItemRoughness: initial.theme.strokeStyle === 'sketch' ? 1 : 0,
+          },
           scrollToContent: true,
         },
         theme: opts.theme,
@@ -153,12 +154,20 @@ export async function mountExcalidraw(
 
   const session: LiveSession = {
     async apply(patch: RendererPatch) {
+      const previous = diagram;
       diagram = patch.diagram;
       const scene = api.getSceneElementsIncludingDeleted();
       const sceneWasEmpty = scene.every((el) => el.isDeleted);
       const touched = [...patch.affected.added, ...patch.affected.modified];
       const touchedSet = new Set(touched);
+      const changed = new Set(touched);
       const deleted = new Set(patch.affected.deleted);
+      for (const edge of [...previous.edges, ...diagram.edges]) {
+        if (changed.has(edge.id) || deleted.has(edge.id)) {
+          touchedSet.add(edge.source);
+          touchedSet.add(edge.target);
+        }
+      }
       const softDelete = scene
         .filter((el) => {
           const irId = isNivik(el.customData) ? el.customData.nivik.id : null;
@@ -171,7 +180,7 @@ export async function mountExcalidraw(
           );
         })
         .map((el) => el.id);
-      const upsert = touched.length > 0 ? project(patch.diagram, touched) : [];
+      const upsert = touchedSet.size > 0 ? project(patch.diagram, [...touchedSet]) : [];
       api.updateScene({
         elements: mergeById(scene, { upsert, softDelete }),
         captureUpdate: CaptureUpdateAction.IMMEDIATELY,
@@ -207,6 +216,12 @@ export async function mountExcalidraw(
     async fit(ids, fitOpts) {
       api.scrollToContent(sceneFor(ids), {
         fitToContent: true,
+        canvasOffsets: {
+          top: 90,
+          bottom: Math.min(195, host.clientHeight * 0.23),
+          left: 32,
+          right: 32,
+        },
         animate: fitOpts?.animate ?? true,
         duration: 300,
       });

@@ -74,13 +74,7 @@ describe('hintsFor (D16 packs + grid snippet)', () => {
 describe('buildSystemPrompt (spec 05 §4.3)', () => {
   it('has the six sections and lists the registered tools', () => {
     const text = buildSystemPrompt({ tools: TOOL_NAMES, capabilities: caps(), plan: null });
-    for (const heading of [
-      '## How you work',
-      '## Vocabulary',
-      '## Rules',
-      '## Tools',
-      '## Example exchange',
-    ]) {
+    for (const heading of ['## How you work', '## Vocabulary', '## Rules', '## Tools']) {
       expect(text).toContain(heading);
     }
     expect(text).toContain(`## Tools\n${TOOL_NAMES.join(', ')}`);
@@ -99,7 +93,7 @@ describe('buildSystemPrompt (spec 05 §4.3)', () => {
     expect(after).toContain('## Hints: SWOT');
     expect(after).toContain('## Grid placement');
     expect(after.indexOf('## Rules')).toBeLessThan(after.indexOf('## Hints: SWOT'));
-    expect(after.indexOf('## Hints: SWOT')).toBeLessThan(after.indexOf('## Example exchange'));
+    expect(after).not.toContain('## Example exchange');
   });
 
   it('tells the model what this run cannot do', () => {

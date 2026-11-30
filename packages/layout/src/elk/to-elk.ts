@@ -1,6 +1,14 @@
 import type { Diagram, Id, LayoutSpec, Point, Side } from '@nivik/ir';
 import type { ElkExtendedEdge, ElkNode, ElkPort, LayoutOptions } from 'elkjs/lib/elk-api';
-import { ELK_SPACING, GROUP_PAD, LARGE_GRAPH_ELEMENTS, MIN_CELL_H, MIN_CELL_W } from '../constants';
+import {
+  ELK_SPACING,
+  FONT_PX,
+  GROUP_PAD,
+  LARGE_GRAPH_ELEMENTS,
+  MIN_CELL_H,
+  MIN_CELL_W,
+} from '../constants';
+import { estimateTextWidth } from '../measure';
 import type { SizeMap } from '../types';
 
 const EDGE_ROUTING: Record<LayoutSpec['edgeRouting'], string> = {
@@ -132,6 +140,19 @@ export function toElk(
             'elk.padding': GROUP_PADDING,
             ...(interactive ? INTERACTIVE_OPTIONS : {}),
           },
+          ...(g.parent && g.label && !interactive
+            ? {
+                labels: [
+                  {
+                    text: g.label,
+                    width:
+                      Math.ceil(estimateTextWidth(g.label, FONT_PX[d.theme.fontScale] - 4)) + 10,
+                    height: FONT_PX[d.theme.fontScale] + 4,
+                    layoutOptions: { 'elk.nodeLabels.placement': 'INSIDE H_LEFT V_TOP' },
+                  },
+                ],
+              }
+            : {}),
           ...(relative(g.id, parent) ?? {}),
           ...(children.length > 0
             ? { children }
@@ -143,10 +164,29 @@ export function toElk(
       }),
   ];
 
+  const font = FONT_PX[d.theme.fontScale] - 4;
   const edges: ElkExtendedEdge[] = d.edges.map((e) => ({
     id: e.id,
     sources: [e.sourceSide === 'auto' ? e.source : portId(e.id, 'source')],
     targets: [e.targetSide === 'auto' ? e.target : portId(e.id, 'target')],
+    ...(!interactive && e.label
+      ? {
+          labels: [
+            {
+              text: e.label,
+              width:
+                Math.ceil(
+                  Math.max(...e.label.split('\n').map((line) => estimateTextWidth(line, font))),
+                ) + 16,
+              height: Math.ceil(font * 1.3 * e.label.split('\n').length) + 8,
+              layoutOptions: {
+                'elk.edgeLabels.placement': 'CENTER',
+                'elk.edgeLabels.inline': 'true',
+              },
+            },
+          ],
+        }
+      : {}),
   }));
 
   return {

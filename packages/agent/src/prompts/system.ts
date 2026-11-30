@@ -24,24 +24,14 @@ const WORKING_METHOD = [
 
 const HARD_RULES = [
   '## Rules',
+  '- Interpret the request in the context of the current diagram. For architecture requests, model the subject’s components, responsibilities and relationships. Use the person’s language for labels and summaries. Treat conversational or ambiguous input as a reply or clarification when no concrete edit is requested. Never turn a drawing instruction into a node label unless the person explicitly asks for that text.',
   '- Pixel positions come from the system. To keep a node near another with the layered / radial strategies use addNode.near or relayout.near; with the grid strategy express position with cell. Never write cell in a non-grid diagram.',
   '- Reuse ids from the Readout; never re-create an element that exists (update it instead). Ids are lowercase slugs.',
   '- Every edge needs both endpoints to exist (add the node earlier in the same batch if needed).',
   '- With an edit intent change only what the request and your plan cover; leave the rest alone.',
   '- Groups: addGroup with members or setParent; at most three levels deep.',
-  '- Styles are tokens only, and only when the person asked for styling.',
-  '- Prefer plain shapes; rich shapes only when the meaning is unmistakable.',
-].join('\n');
-
-const EXAMPLE = [
-  '## Example exchange',
-  'User: Add a payments service between Checkout and the Order DB.',
-  'You: setPlan{ intent: "edit", diagramType: "architecture", layout: { algorithm: "layered" }, steps: ["Add Payments", "Rewire Checkout → Payments → Order DB"], estimatedNodes: 8 }',
-  'You: applyActions{ actions: [ addNode{ id: "payments", type: "rounded", label: "Payments", role: "service", near: "checkout" }, addEdge{ id: "checkout-payments", type: "flow", source: "checkout", target: "payments" }, addEdge{ id: "payments-orderdb", type: "data", source: "payments", target: "order-db" } ] }',
-  '→ accepted 2, rejected [ { index: 2, code: "E_UNKNOWN_REF", hint: "No element \\"order-db\\". Did you mean: orders-db?" } ], readout: …',
-  'You: applyActions{ actions: [ addEdge{ id: "payments-orderdb", type: "data", source: "payments", target: "orders-db" }, deleteEdge{ id: "checkout-ordersdb" } ] }',
-  '→ accepted 2, rejected [], warnings: []',
-  'You: finish{ summary: "Added a Payments service between Checkout and the Orders DB and rewired the flow through it." }',
+  '- Choose the composition from the specific question: what should the reader be able to trace, compare or decide? Derive components and links from the supplied material or domain knowledge. Keep the topology particular to this subject. Add a group only when its boundary explains a relationship. For a named product, distinguish documented components from a proposed design.',
+  '- Design new diagrams with semantic palette tokens: distinguish responsibilities, stages or boundaries, reuse a colour for the same meaning, and emphasize the focal element. Use shapes that express the content. Prefer short labels in the requested language; label an edge when its verb, condition or payload adds information. Preserve explicit style choices on edits.',
 ].join('\n');
 
 /**
@@ -65,6 +55,5 @@ export function buildSystemPrompt(opts: SystemPromptOptions): string {
   if (notes.length) sections.push(['## This run', ...notes].join('\n'));
   sections.push(`## Tools\n${opts.tools.join(', ')}`);
   sections.push(...hintsFor(opts.plan?.diagramType ?? null, opts.plan?.layout.algorithm ?? null));
-  sections.push(EXAMPLE);
   return sections.join('\n\n');
 }

@@ -3,6 +3,51 @@ import type { ElkNode } from 'elkjs/lib/elk-api';
 import { emptyGeometry, type Geometry, roundPoint, roundSize } from '../geometry';
 import { straightRoute } from '../routing';
 
+// Bound arrow text sits at the middle vertex in Excalidraw. Preserve ELK's bends and
+// subdivide the shorter half until that vertex is at the reserved label position.
+function routeWithLabel(points: Point[], center: Point): Point[] {
+  let best = Number.POSITIVE_INFINITY;
+  let segment = 0;
+  let anchor = center;
+  for (let i = 1; i < points.length; i++) {
+    const a = points[i - 1];
+    const b = points[i];
+    if (!a || !b) continue;
+    const dx = b.x - a.x;
+    const dy = b.y - a.y;
+    const fraction = Math.max(
+      0,
+      Math.min(1, ((center.x - a.x) * dx + (center.y - a.y) * dy) / (dx * dx + dy * dy || 1)),
+    );
+    const p = { x: a.x + fraction * dx, y: a.y + fraction * dy };
+    const distance = Math.hypot(center.x - p.x, center.y - p.y);
+    if (distance < best) {
+      best = distance;
+      anchor = p;
+      segment = i;
+    }
+  }
+  const left = points.slice(0, segment);
+  const right = points.slice(segment).reverse();
+  const extend = (side: Point[]) => {
+    const end = side.at(-1);
+    if (!end || end.x !== anchor.x || end.y !== anchor.y) side.push(anchor);
+  };
+  extend(left);
+  extend(right);
+  if (left.length < 2 || right.length < 2) return points;
+  const shorter = left.length < right.length ? left : right;
+  const needed = Math.abs(left.length - right.length);
+  // Split one segment into equal pieces without changing the route.
+  const [a, b] = shorter;
+  if (!a || !b) return points;
+  for (let i = 1; i <= needed; i++) {
+    const t = i / (needed + 1);
+    shorter.splice(i, 0, { x: a.x + t * (b.x - a.x), y: a.y + t * (b.y - a.y) });
+  }
+  return [...left, ...right.reverse().slice(1)].map(roundPoint);
+}
+
 /**
  * Spec 03 §5.3: ELK child coordinates are relative to their parent and edge sections to the edge's
  * `container`; both become absolute here. Edges without sections (or `straight` routing) get a
@@ -40,9 +85,16 @@ export function fromElk(root: ElkNode, d: Diagram, straight: boolean): Geometry 
     }
     const origin = origins.get(elkEdge.container ?? root.id) ?? { x: 0, y: 0 };
     const shift = (p: Point): Point => roundPoint({ x: origin.x + p.x, y: origin.y + p.y });
+    const points = [section.startPoint, ...(section.bendPoints ?? []), section.endPoint].map(shift);
+    const label = elkEdge.labels?.[0];
     g.routes.set(
       e.id,
-      [section.startPoint, ...(section.bendPoints ?? []), section.endPoint].map(shift),
+      label?.x !== undefined && label.y !== undefined
+        ? routeWithLabel(
+            points,
+            shift({ x: label.x + (label.width ?? 0) / 2, y: label.y + (label.height ?? 0) / 2 }),
+          )
+        : points,
     );
   }
   return g;

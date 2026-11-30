@@ -84,7 +84,7 @@ export function wrapLabel(
 
 /** Widest wrapped line × line count, padded on every side. */
 function textBlock(label: string, fontPx: number, textWidth: TextWidth, padding: number): Size {
-  const lines = wrapLabel(label);
+  const lines = wrapLabel(label, LABEL_WRAP_CHARS, Number.POSITIVE_INFINITY);
   const widest = Math.max(0, ...lines.map((line) => textWidth(line, fontPx)));
   return {
     w: Math.ceil(widest + 2 * padding),
@@ -122,9 +122,18 @@ export function createMeasurer(textWidth: TextWidth): NodeMeasurer {
       const generic = { w: Math.max(MIN_NODE_W, block.w), h: Math.max(MIN_NODE_H, block.h) };
       switch (node.type) {
         case 'ellipse':
-          return scaled(generic, 1.2, 1.3);
-        case 'diamond':
-          return scaled(generic, 1.4, 1.6);
+        case 'diamond': {
+          // Bound text fits in the inscribed rectangle. Measure the actual label as well as the
+          // minimum shape, so native text wrapping cannot push a long label into the next row.
+          const diamond = node.type === 'diamond';
+          const minimum = diamond ? scaled(generic, 1.4, 1.6) : scaled(generic, 1.2, 1.3);
+          const factor = diamond ? 2 : Math.SQRT2;
+          const inset = 2 * NODE_PADDING - 12;
+          return {
+            w: Math.max(minimum.w, Math.ceil((block.w - inset) * factor)),
+            h: Math.max(minimum.h, Math.ceil((block.h - inset) * factor)),
+          };
+        }
         case 'entity': {
           const columns = (node.data as EntityData | undefined)?.columns ?? [];
           const texts = [
@@ -135,7 +144,7 @@ export function createMeasurer(textWidth: TextWidth): NodeMeasurer {
           return { w: Math.max(160, Math.ceil(widest + 32)), h: 36 + 24 * columns.length };
         }
         case 'participant':
-          return { w: 140, h: 48 };
+          return { w: Math.max(140, block.w), h: Math.max(48, block.h - 8) };
         case 'note':
           return { w: Math.min(240, block.w), h: block.h };
         case 'text': {

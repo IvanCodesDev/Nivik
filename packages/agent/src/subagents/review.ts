@@ -23,7 +23,7 @@ export interface SubagentDeps {
 
 const REVIEW_SYSTEM = [
   'You review a structured diagram another agent just edited for a person. You only read; you never edit.',
-  'Check, in this order: missing elements the request implies; orphan nodes; illegal or missing connections; groups that mix unrelated things; labels that are unclear or duplicated; whether the result matches the request.',
+  'Check, in this order: missing elements the request implies; orphan nodes; illegal or missing connections; groups that mix unrelated things; generic components unrelated to the subject; labels that duplicate nearby text or obscure the main path; whether the result matches the request.',
   'Report at most 10 issues, each with a severity (info / warning / error), a one-sentence message and the ids involved. Say intentMatch: yes / partial / no.',
   'Do not invent problems; an empty list with intentMatch "yes" is a valid answer.',
 ].join('\n');

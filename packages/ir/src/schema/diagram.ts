@@ -17,7 +17,7 @@ export type LayoutSpec = z.infer<typeof LayoutSpecSchema>;
 
 export const ThemeSpecSchema = z.object({
   preset: z.enum(['nivik-soft', 'nivik-contrast', 'mono']).default('nivik-soft'),
-  strokeStyle: z.enum(['clean', 'sketch']).default('clean'),
+  strokeStyle: z.enum(['clean', 'sketch']).default('sketch'),
   fontScale: z.enum(['s', 'm', 'l']).default('m'),
 });
 export type ThemeSpec = z.infer<typeof ThemeSpecSchema>;

@@ -53,6 +53,18 @@ const elkOut: ElkNode = {
 };
 
 describe('fromElk (spec 03 §5.3)', () => {
+  it('anchors native bound text to the reserved label space inside a compound graph', () => {
+    const result = structuredClone(elkOut);
+    const e = result.edges?.find((e) => e.id === 'e2');
+    if (!e) throw new Error('missing edge fixture');
+    e.labels = [{ text: '核查', x: 145, y: 70, width: 10, height: 12 }];
+    expect(fromElk(result, d, false).routes.get('e2')).toEqual([
+      { x: 301, y: 88 },
+      { x: 307, y: 88 },
+      { x: 321, y: 88 },
+    ]);
+  });
+
   it('converts child and section coordinates to absolute ones', () => {
     const g = fromElk(elkOut, d, false);
     expect(g.positions.get('b')).toEqual({ x: 181, y: 60 });

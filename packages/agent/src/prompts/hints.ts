@@ -13,13 +13,13 @@ export const HINT_PACKS: Readonly<Record<string, string>> = {
   ].join('\n'),
   swot: [
     '## Hints: SWOT',
-    '- A 2×2 grid: four groups with role "frame" at cells (0,0) Strengths, (1,0) Weaknesses, (0,1) Opportunities, (1,1) Threats.',
+    '- Use the four SWOT dimensions as grid regions. Derive the observations from the actual subject and evidence, and label the regions in the requested language.',
     '- Each point is a text or box node inside its quadrant group; give each node a cell inside the group (col 0, rows increasing).',
     '- No edges. Layout algorithm is grid.',
   ].join('\n'),
   kanban: [
     '## Hints: kanban board',
-    '- One group per column with role "lane", cells (0,0), (1,0), (2,0)… across; labels are the stages (e.g. Backlog, In progress, Review, Done).',
+    '- One group per column with role "lane", cells (0,0), (1,0), (2,0)… across; derive column names and cards from the workflow the person described.',
     '- Each card is a rounded node inside its column group with a cell (col 0, row increasing from 0).',
     '- Edges are rare (blocked-by); leave them out unless asked. Layout algorithm is grid.',
   ].join('\n'),

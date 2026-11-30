@@ -1,12 +1,42 @@
+import type { FractionalIndex } from '@excalidraw/excalidraw/element/types';
 import { diagram, edge, group, node, orderPlatformLaidOut } from '@nivik/ir/testing';
 import { describe, expect, it } from 'vitest';
-import { toExcalidraw } from './to-excalidraw';
+import { excalidrawElement } from './testing';
+import { projectScene, toExcalidraw } from './to-excalidraw';
 
 const at = (x: number, y: number, w = 120, h = 56) => ({ position: { x, y }, size: { w, h } });
 const byId = (elements: readonly { id?: string }[], id: string) =>
   elements.find((el) => el.id === id) as Record<string, unknown> | undefined;
 
 describe('toExcalidraw (spec 04 §6.2, §11)', () => {
+  it('keeps cross-frame arrows and their bound labels visible, including in an edge-only patch', () => {
+    const d = diagram({
+      groups: [
+        group('frame', '编辑部', at(100, 0)),
+        group('review', '核查', { parent: 'frame', ...at(120, 20) }),
+      ],
+      nodes: [node('a', '作者', at(0, 0)), node('b', '编辑', { parent: 'review', ...at(140, 50) })],
+      edges: [edge('draft', 'a', 'b', { label: '提交' })],
+    });
+    const converted = [
+      excalidrawElement('arrow', { id: 'draft', frameId: 'frame', x: 0, y: 20 }),
+      excalidrawElement('text', {
+        id: 'caption',
+        containerId: 'draft',
+        frameId: 'frame',
+        x: 40,
+        y: 20,
+      }),
+      excalidrawElement('rectangle', { id: 'b', x: 140, y: 50 }),
+    ].map((element, index) => ({ ...element, index: `a${index}` as FractionalIndex }));
+    const scene = projectScene(d, () => converted, ['draft']).elements;
+    expect(scene.map((el) => [el.id, el.frameId])).toEqual([
+      ['draft', null],
+      ['caption', null],
+    ]);
+    expect(projectScene(d, () => converted).elements.at(-1)?.frameId).toBe('frame');
+  });
+
   it('projects the laid-out order platform (snapshot)', () => {
     const { elements, fidelity } = toExcalidraw(orderPlatformLaidOut());
     expect(elements).toMatchSnapshot();
@@ -97,7 +127,12 @@ describe('toExcalidraw (spec 04 §6.2, §11)', () => {
       width: 600,
       height: 400,
     });
-    expect(byId(elements, 'inner')).toMatchObject({ type: 'rectangle', locked: true, opacity: 40 });
+    expect(byId(elements, 'inner')).toMatchObject({
+      type: 'rectangle',
+      locked: true,
+      backgroundColor: 'transparent',
+      opacity: 100,
+    });
     expect(fidelity.approximated).toEqual([
       { ids: ['inner'], from: 'nested group', to: 'locked rectangle' },
     ]);

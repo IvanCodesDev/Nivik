@@ -45,7 +45,7 @@ export interface RunOrchestratorDeps {
   fallback?(): AgentClient;
   /** Session memory and side documents; defaults to the browser singleton. */
   repo?(): DiagramRepository;
-  /** Whether the host shows question cards (spec 09 §3.2); default false until the canvas has one. */
+  /** Whether the caller can display questions and relay answers to its client. */
   canAsk?: boolean;
   /** Soft budget for each run (spec 05 §12.5); absent = protocol defaults. */
   budget?(): RunBudget | undefined;
@@ -124,7 +124,15 @@ export function createRunOrchestrator(deps: RunOrchestratorDeps): RunOrchestrato
       controller = new AbortController();
       const { signal } = controller;
       const runId = newRunId();
+      const startedAt = now();
+      deps.run.getState().begin(runId, startedAt, diagram.id);
       const session = await loadSession(diagram.id);
+      if (signal.aborted || deps.diagram.getState().diagram?.id !== diagram.id) {
+        controller = null;
+        deps.run.getState().finish('aborted', now(), runId);
+        deps.onNotice?.({ kind: 'aborted' });
+        return { runId, status: 'aborted', changeSets: [], documents: [] };
+      }
       const request: RunRequestInput = {
         ...buildRunRequest({
           diagram,
@@ -136,8 +144,6 @@ export function createRunOrchestrator(deps: RunOrchestratorDeps): RunOrchestrato
         runId,
       };
       const depthAtStart = deps.diagram.getState().history.undo.length;
-      const startedAt = now();
-      deps.run.getState().begin(runId, startedAt);
       const changeSets: ChangeSet[] = [];
       const seen: RunEvent[] = [];
       const created = new Map<Id, DocumentInfo>();
@@ -149,8 +155,12 @@ export function createRunOrchestrator(deps: RunOrchestratorDeps): RunOrchestrato
 
       try {
         for await (const event of events(request, signal)) {
+          if (signal.aborted || deps.diagram.getState().diagram?.id !== diagram.id) {
+            status = 'aborted';
+            break;
+          }
           seen.push(event);
-          deps.run.getState().event(event);
+          deps.run.getState().event(event, runId);
           if (event.type === 'document') {
             if (event.op === 'create') created.set(event.document.id, event.document);
           } else if (event.type === 'changeSet' && event.changeSet.diagramId !== diagram.id) {
@@ -189,7 +199,17 @@ export function createRunOrchestrator(deps: RunOrchestratorDeps): RunOrchestrato
             }
             changeSets.push(...result.changeSets);
             summary = event.changeSet.summary ?? '';
-            deps.run.getState().setReview({ runId, summary, affected: result.affected, at: now() });
+            if (deps.run.getState().current?.runId === runId) {
+              deps.run
+                .getState()
+                .setReview({
+                  runId,
+                  diagramId: diagram.id,
+                  summary,
+                  affected: result.affected,
+                  at: now(),
+                });
+            }
           } else if (event.type === 'done') {
             outcome = event.outcome ?? 'finished';
             if (event.summary) summary = event.summary;
@@ -215,7 +235,7 @@ export function createRunOrchestrator(deps: RunOrchestratorDeps): RunOrchestrato
         }
       } finally {
         controller = null;
-        deps.run.getState().finish(status, now());
+        deps.run.getState().finish(status, now(), runId);
       }
 
       if (status === 'aborted') {

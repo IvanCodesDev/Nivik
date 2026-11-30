@@ -57,6 +57,7 @@ export function budgetRatio(budget: BudgetView): number {
 
 export interface RunView {
   runId: string;
+  diagramId: string | null;
   stage: RunStage;
   status: 'running' | 'done' | 'failed' | 'aborted';
   startedAt: number;
@@ -85,14 +86,20 @@ export interface RunView {
 /** What the ChangeReviewBar shows after a run applied something (spec 07 §3.1). */
 export interface ReviewState {
   runId: string;
+  diagramId: string;
   summary: string;
   affected: Affected;
   at: number;
 }
 
-export function newRunView(runId: string, startedAt: number): RunView {
+export function newRunView(
+  runId: string,
+  startedAt: number,
+  diagramId: string | null = null,
+): RunView {
   return {
     runId,
+    diagramId,
     stage: 'understanding',
     status: 'running',
     startedAt,
@@ -223,9 +230,9 @@ export interface RunStoreState {
   /** Finished runs, newest first,. */
   recent: RunView[];
   review: ReviewState | null;
-  begin(runId: string, at: number): void;
-  event(event: RunEvent): void;
-  finish(status: Exclude<RunView['status'], 'running'>, at: number): void;
+  begin(runId: string, at: number, diagramId: string): void;
+  event(event: RunEvent, runId?: string): void;
+  finish(status: Exclude<RunView['status'], 'running'>, at: number, runId?: string): void;
   setReview(review: ReviewState | null): void;
 }
 
@@ -236,11 +243,16 @@ export const useRunStore = create<RunStoreState>()((set) => ({
   current: null,
   recent: [],
   review: null,
-  begin: (runId, at) => set({ current: newRunView(runId, at), review: null }),
-  event: (event) => set((s) => (s.current ? { current: reduceRunEvent(s.current, event) } : {})),
-  finish: (status, at) =>
+  begin: (runId, at, diagramId) => set({ current: newRunView(runId, at, diagramId), review: null }),
+  event: (event, runId) =>
+    set((s) =>
+      s.current && (!runId || s.current.runId === runId)
+        ? { current: reduceRunEvent(s.current, event) }
+        : {},
+    ),
+  finish: (status, at, runId) =>
     set((s) => {
-      if (!s.current) return {};
+      if (!s.current || (runId && s.current.runId !== runId)) return {};
       const finished: RunView = { ...s.current, status, finishedAt: at };
       return { current: null, recent: [finished, ...s.recent].slice(0, RECENT_LIMIT) };
     }),

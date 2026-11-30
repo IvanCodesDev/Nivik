@@ -1,4 +1,4 @@
-import { expect, type Page, test } from '@playwright/test';
+import { expect, type Page, type Route, test } from '@playwright/test';
 import { createDefaultDeps } from '../packages/agent/src/deps';
 import { createMockAgent } from '../packages/agent/src/mock/mock-agent';
 import { RunRequestSchema } from '../packages/protocol/src';
@@ -41,8 +41,7 @@ const centerOf = (page: Page, index: number) =>
     };
   }, index);
 
-test('generate → drag a node → AI edit keeps it pinned → undo the run', async ({ page }) => {
-  // Supply deterministic run events at the HTTP boundary in this test only.
+async function useTestRuntime(page: Page) {
   await page.addInitScript(() => {
     localStorage.setItem(
       'nivik.settings.v2',
@@ -52,14 +51,21 @@ test('generate → drag a node → AI edit keeps it pinned → undo the run', as
       }),
     );
   });
-  await page.route('**/v1/runs', async (route) => {
-    const request = RunRequestSchema.parse(route.request().postDataJSON());
-    const events = [];
-    for await (const event of createMockAgent(createDefaultDeps()).run(request)) {
-      events.push(JSON.stringify(event));
-    }
-    await route.fulfill({ contentType: 'application/x-ndjson', body: events.join('\n') + '\n' });
-  });
+}
+
+async function finishTestRun(route: Route, summary?: string) {
+  const request = RunRequestSchema.parse(route.request().postDataJSON());
+  const events: string[] = [];
+  for await (const event of createMockAgent(createDefaultDeps()).run(request)) {
+    if (summary && event.type === 'changeSet') event.changeSet.summary = summary;
+    events.push(JSON.stringify(event));
+  }
+  await route.fulfill({ contentType: 'application/x-ndjson', body: `${events.join('\n')}\n` });
+}
+
+test('generate → drag a node → AI edit keeps it pinned → undo the run', async ({ page }) => {
+  await useTestRuntime(page);
+  await page.route('**/v1/runs', (route) => finishTestRun(route));
   await page.goto('/canvas/new?prompt=Login%20-%3E%20Verify%20-%3E%20Done');
   await expect(page.getByTestId('renderer-host')).toBeVisible();
   await expect(page.locator('.excalidraw canvas').first()).toBeVisible();
@@ -106,4 +112,62 @@ test('generate → drag a node → AI edit keeps it pinned → undo the run', as
   await page.reload();
   await expect.poll(() => nodes(page).then((n) => n.length)).toBe(3);
   expect((await nodes(page))[0]?.position).toEqual(pinned);
+});
+
+test('composer stops an active run and keeps its review clear of the renderer label', async ({
+  page,
+}) => {
+  await useTestRuntime(page);
+  let requests = 0;
+  const summary = '保留输入层、隐藏层和输出层的顺序，并显示每个神经元之间的连接。'.repeat(6);
+  await page.route('**/v1/runs', async (route) => {
+    requests++;
+    // Leave the first fetch pending so that only the user's Stop action can finish the run.
+    if (requests === 1) return;
+    if (requests === 2) return route.fulfill({ status: 503 });
+    await finishTestRun(route, summary);
+  });
+
+  await page.goto('/canvas/new?prompt=Input%20-%3E%20Output');
+  const input = page.getByLabel('Describe your diagram');
+  const send = page.getByRole('button', { name: 'Create diagram' });
+  const stop = page.getByRole('button', { name: 'Stop generating' });
+  const composer = page.locator('form').filter({ has: input });
+  await send.click();
+  await expect.poll(() => requests).toBe(1);
+  await expect(stop).toBeEnabled();
+  await expect(send).toHaveCount(0);
+  await input.press('Enter');
+  await expect(composer).toHaveAttribute('aria-busy', 'true');
+  await stop.click();
+  await expect(send).toBeEnabled();
+  await expect(input).toHaveValue('Input -> Output');
+  expect(requests).toBe(1);
+
+  await send.click();
+  await expect.poll(() => requests).toBe(2);
+  await expect(send).toBeEnabled();
+  await expect(input).toHaveValue('Input -> Output');
+  await send.click();
+  const review = page
+    .getByRole('region')
+    .filter({ has: page.getByRole('button', { name: 'Accept' }) });
+  await expect(review.getByText(summary)).toBeVisible();
+  await expect(send).toBeEnabled();
+  const tag = page.getByText('Excalidraw', { exact: true }).filter({ visible: true });
+  for (const width of [1440, 390, 320]) {
+    await page.setViewportSize({ width, height: 860 });
+    const [bar, label, form] = await Promise.all(
+      [review, tag, composer].map((element) => element.boundingBox()),
+    );
+    if (!bar || !label || !form) throw new Error('Missing canvas controls');
+    expect(bar.y + bar.height).toBeLessThan(label.y);
+    expect(label.y + label.height).toBeLessThan(form.y);
+    expect(bar.x).toBeGreaterThanOrEqual(0);
+    expect(bar.x + bar.width).toBeLessThanOrEqual(width);
+    await expect(review.getByRole('button', { name: 'Accept' })).toBeInViewport();
+  }
+  await review.getByRole('button', { name: 'Accept' }).click();
+  await expect(review).toHaveCount(0);
+  await expect(tag).toBeVisible();
 });

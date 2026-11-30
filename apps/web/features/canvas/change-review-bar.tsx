@@ -23,11 +23,15 @@ export function ChangeReviewBar({ review, canUndo, onAccept, onUndo }: ChangeRev
     <div className={styles.reviewBar} role="region" aria-label={t.canvas.reviewSummary(count)}>
       <div className={styles.reviewText}>
         <strong className={styles.reviewTitle}>{t.canvas.reviewSummary(count)}</strong>
-        {review.summary && <span className={styles.reviewSummary}>{review.summary}</span>}
+        {review.summary && (
+          <span className={styles.reviewSummary} title={review.summary}>
+            {review.summary}
+          </span>
+        )}
       </div>
       <div className={styles.reviewActions}>
         <Button
-          variant="secondary"
+          variant="ghost"
           size="sm"
           onClick={onUndo}
           disabled={!canUndo}

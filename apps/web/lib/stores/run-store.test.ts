@@ -161,7 +161,7 @@ describe('useRunStore', () => {
 
   it('tracks the current run and archives it on finish', () => {
     const store = useRunStore.getState();
-    store.begin('run_1', 1);
+    store.begin('run_1', 1, 'canvas-a');
     for (const event of events) useRunStore.getState().event(event);
     expect(useRunStore.getState().current?.actions).toHaveLength(2);
 
@@ -177,11 +177,14 @@ describe('useRunStore', () => {
     expect(useRunStore.getState().current).toBeNull();
     useRunStore.getState().setReview({
       runId: 'run_0',
+      diagramId: 'canvas-a',
       summary: 'x',
       affected: { added: [], modified: [], deleted: [] },
       at: 1,
     });
-    useRunStore.getState().begin('run_1', 2);
+    useRunStore.getState().begin('run_1', 2, 'canvas-b');
+    useRunStore.getState().finish('aborted', 3, 'run_0');
+    expect(useRunStore.getState().current?.diagramId).toBe('canvas-b');
     expect(useRunStore.getState().review).toBeNull();
   });
 });

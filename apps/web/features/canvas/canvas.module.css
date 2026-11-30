@@ -342,14 +342,22 @@
   bottom: 72px;
   left: 50%;
   z-index: 20;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 10px;
   width: min(760px, calc(100% - 80px));
+  pointer-events: none;
   transform: translateX(-50%);
+}
+
+.composerWrap > :not(.rendererTag) {
+  pointer-events: auto;
 }
 
 .keyRequest {
   display: grid;
   gap: 8px;
-  margin: 0 auto 10px;
+  margin: 0 auto;
   padding: 14px 18px;
   width: min(100%, 420px);
   border: 1px solid var(--nv-surface-border);
@@ -359,6 +367,34 @@
 
 .keyRequest > label:first-child {
   font-weight: 600;
+}
+
+.question,
+.agentReply {
+  min-width: 0;
+  max-height: 42vh;
+  overflow-y: auto;
+  margin: 0;
+  padding: 14px 18px;
+  overflow-wrap: anywhere;
+  color: var(--nv-ink);
+  background: var(--nv-surface-solid);
+  border: 1px solid var(--nv-surface-border);
+  border-radius: 18px;
+  font-size: 14px;
+  line-height: 1.5;
+}
+.agentReply {
+  white-space: pre-wrap;
+}
+.question p {
+  margin: 0;
+}
+.questionChoices {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 10px;
 }
 .keyRequest small,
 .rememberKey {
@@ -398,6 +434,12 @@
 
 .composer:focus-within {
   border-color: var(--nv-focus-ring);
+}
+.question .composer {
+  height: 48px;
+  margin-top: 10px;
+  padding: 4px 8px 4px 14px;
+  box-shadow: none;
 }
 
 .composer[aria-busy="true"] {
@@ -484,12 +526,11 @@
 }
 
 .rendererTag {
-  position: absolute;
-  top: -30px;
-  left: 26px;
   display: inline-flex;
+  justify-self: start;
   align-items: center;
   gap: 6px;
+  margin-inline-start: 26px;
   color: var(--nv-muted);
   font-size: 12px;
 }
@@ -500,42 +541,36 @@
   border-radius: 3px;
 }
 
-/* Change review bar (PRD 6.4): sits just above the composer after an AI run applied changes. */
+/* The review, renderer label and input share a stack that grows upward from the canvas footer. */
 .reviewBar {
-  position: fixed;
-  bottom: 164px;
-  left: 50%;
-  z-index: 20;
   display: flex;
   align-items: center;
   gap: 16px;
-  max-width: min(760px, calc(100% - 80px));
-  padding: 10px 10px 10px 18px;
+  padding: 10px 12px 10px 18px;
   border: 1px solid var(--nv-surface-border);
   border-radius: 16px;
-  background: color-mix(in srgb, var(--nv-surface-solid) 92%, transparent);
-  box-shadow: var(--nv-shadow-menu);
-  backdrop-filter: blur(16px);
+  background: var(--nv-surface-solid);
+  box-shadow: 0 4px 16px color-mix(in srgb, var(--nv-shadow-ink) 8%, transparent);
   color: var(--nv-ink-2);
   font-size: 13px;
-  transform: translateX(-50%);
-  animation: nv-pop-in 0.18s ease-out;
 }
 
 .reviewText {
   display: flex;
+  flex: 1;
   flex-direction: column;
-  gap: 2px;
+  gap: 3px;
   min-width: 0;
 }
 
 .reviewTitle {
+  color: var(--nv-ink);
   font-weight: 600;
 }
 
 .reviewSummary {
   overflow: hidden;
-  color: var(--nv-muted-soft);
+  color: var(--nv-ink-2);
   font-size: 12px;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -599,5 +634,26 @@
 
   .input {
     font-size: 15px;
+  }
+}
+
+@media (max-width: 540px) {
+  .reviewBar {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 8px;
+    padding: 12px 14px;
+  }
+
+  .reviewSummary {
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    overflow-wrap: anywhere;
+    white-space: normal;
+  }
+
+  .reviewActions {
+    justify-content: flex-end;
   }
 }

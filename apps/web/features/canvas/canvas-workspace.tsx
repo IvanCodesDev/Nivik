@@ -3,14 +3,14 @@
 import { isId } from '@nivik/ir';
 import type { LiveHooks } from '@nivik/renderer-core';
 import { Button, IconButton, useToast } from '@nivik/ui';
-import { CornersOut, PaperPlaneRight, Question, Sparkle } from '@phosphor-icons/react';
+import { CornersOut, PaperPlaneRight, Question, Sparkle, Stop } from '@phosphor-icons/react';
 import dynamic from 'next/dynamic';
 import Image from 'next/image';
 import { useSearchParams } from 'next/navigation';
 import { type CSSProperties, type FormEvent, useEffect, useRef, useState } from 'react';
 import { ChoiceDialog } from '@/components/choice-dialog';
 import { TopBar } from '@/components/top-bar';
-import { resolveAgentClient, resolveRuntimeUrl } from '@/lib/agent-client';
+import { type AgentClient, resolveAgentClient, resolveRuntimeUrl } from '@/lib/agent-client';
 import { RENDERERS, type RendererId } from '@/lib/data/integrations';
 import { findTemplate } from '@/lib/data/templates';
 import { installDebugHook } from '@/lib/debug-hook';
@@ -35,6 +35,7 @@ import {
 import { useResolvedTheme } from '@/lib/theme/use-resolved-theme';
 import styles from './canvas.module.css';
 import { ChangeReviewBar } from './change-review-bar';
+import { QuestionComposer } from './question-composer';
 import { RunStatusPill } from './run-status-pill';
 import { SketchHint } from './sketch-hint';
 
@@ -65,7 +66,8 @@ export function CanvasWorkspace({ diagramId }: CanvasWorkspaceProps) {
   const inputRef = useRef<HTMLInputElement>(null);
 
   const saved = useSettingsStore((s) => s.saved);
-  const activeRun = useRef<RunOrchestrator | null>(null);
+  const activeRun = useRef<{ run: RunOrchestrator; client: AgentClient } | null>(null);
+  const [reply, setReply] = useState('');
   const theme = useResolvedTheme(saved.theme);
 
   const status = useDiagramStore((s) => s.status);
@@ -77,8 +79,8 @@ export function CanvasWorkspace({ diagramId }: CanvasWorkspaceProps) {
   const setSession = useRendererStore((s) => s.setSession);
   const setSelection = useRendererStore((s) => s.setSelection);
   const setViewport = useRendererStore((s) => s.setViewport);
-  const currentRun = useRunStore((s) => s.current);
-  const review = useRunStore((s) => s.review);
+  const currentRun = useRunStore((s) => (s.current?.diagramId === diagramId ? s.current : null));
+  const review = useRunStore((s) => (s.review?.diagramId === diagramId ? s.review : null));
   const setReview = useRunStore((s) => s.setReview);
 
   const template = findTemplate(params.get('template'));
@@ -127,11 +129,12 @@ export function CanvasWorkspace({ diagramId }: CanvasWorkspaceProps) {
   }, [diagramId, validId]);
 
   const notify = (notice: RunNotice) => {
+    if (diagramStore.getState().diagram?.id !== diagramId) return;
     const copy = tRef.current.canvas;
     const show = toastRef.current;
     switch (notice.kind) {
       case 'reply':
-        show(notice.text);
+        setReply(notice.text);
         break;
       case 'budget-exhausted':
         show([notice.summary, ...notice.unresolved].filter(Boolean).join(' · ') || copy.failed);
@@ -156,7 +159,7 @@ export function CanvasWorkspace({ diagramId }: CanvasWorkspaceProps) {
         break;
     }
   };
-  useEffect(() => () => activeRun.current?.abort(), []);
+  useEffect(() => () => activeRun.current?.run.abort(), []);
 
   useEffect(() => installDebugHook(), []);
 
@@ -191,6 +194,7 @@ export function CanvasWorkspace({ diagramId }: CanvasWorkspaceProps) {
 
   const submit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
+    if (activeRun.current || status !== 'ready') return;
     const keyForm = event.currentTarget.elements.namedItem('credential') as HTMLInputElement | null;
     const enteredKey = keyForm?.value.trim();
     const remember =
@@ -201,7 +205,6 @@ export function CanvasWorkspace({ diagramId }: CanvasWorkspaceProps) {
       toast(t.canvas.emptyPrompt);
       return;
     }
-    if (activeRun.current || status !== 'ready') return;
     const field = inputRef.current;
     try {
       const { settings, keys } = await generationConfig();
@@ -248,13 +251,16 @@ export function CanvasWorkspace({ diagramId }: CanvasWorkspaceProps) {
         toast(t.canvas.configureModel);
         return;
       }
+      const client = resolveAgentClient(settings, keys);
       const run = createRunOrchestrator({
         diagram: diagramStore,
         run: useRunStore,
-        client: () => resolveAgentClient(settings, keys),
+        client: () => client,
+        canAsk: Boolean(client.answer),
         onNotice: notify,
       });
-      activeRun.current = run;
+      setReply('');
+      activeRun.current = { run, client };
       try {
         const outcome = await run.start({
           prompt: text,
@@ -270,7 +276,7 @@ export function CanvasWorkspace({ diagramId }: CanvasWorkspaceProps) {
     }
   };
 
-  const stopRun = () => activeRun.current?.abort();
+  const stopRun = () => activeRun.current?.run.abort();
 
   const acceptReview = () => {
     session?.clearHighlight();
@@ -294,6 +300,7 @@ export function CanvasWorkspace({ diagramId }: CanvasWorkspaceProps) {
   } as CSSProperties;
 
   const running = currentRun !== null;
+  const question = currentRun?.questions.find((q) => q.answer === null);
 
   return (
     <div className={styles.workspace} style={canvasStyle} data-diagram-id={diagramId}>
@@ -322,17 +329,16 @@ export function CanvasWorkspace({ diagramId }: CanvasWorkspaceProps) {
 
       {status === 'ready' && canvasEmpty && nodeCount === 0 && !running && <SketchHint />}
 
-      {review && !running && (
-        <ChangeReviewBar
-          review={review}
-          canUndo={latestGroup === review.runId}
-          onAccept={acceptReview}
-          onUndo={undoRun}
-        />
-      )}
-
       <div className={styles.composerWrap}>
-        {renderer && !keyRequest && (
+        {review && !running && (
+          <ChangeReviewBar
+            review={review}
+            canUndo={latestGroup === review.runId}
+            onAccept={acceptReview}
+            onUndo={undoRun}
+          />
+        )}
+        {renderer && !keyRequest && !question && !reply && (
           <span className={styles.rendererTag}>
             <Image src={renderer.logo} alt="" width={14} height={14} />
             {renderer.name}
@@ -386,27 +392,46 @@ export function CanvasWorkspace({ diagramId }: CanvasWorkspaceProps) {
             </div>
           </form>
         )}
-        <form className={styles.composer} aria-busy={running} onSubmit={submit}>
-          <span className={styles.mark} aria-hidden="true">
-            <Sparkle size={25} weight="fill" />
-          </span>
-          <input
-            ref={inputRef}
-            className={styles.input}
-            placeholder={t.canvas.placeholder}
-            aria-label={t.canvas.inputLabel}
-            value={prompt}
-            onChange={(event) => setPrompt(event.target.value)}
+        {reply && !running && (
+          <p className={styles.agentReply} role="status">
+            {reply}
+          </p>
+        )}
+        {question ? (
+          <QuestionComposer
+            key={question.questionId}
+            question={question}
+            onAnswer={(text) => activeRun.current?.client.answer?.(question.questionId, text)}
           />
-          <button
-            type="submit"
-            className={styles.submit}
-            aria-label={t.canvas.submit}
-            disabled={running || status !== 'ready'}
-          >
-            <PaperPlaneRight size={20} weight="fill" aria-hidden="true" />
-          </button>
-        </form>
+        ) : (
+          <form className={styles.composer} aria-busy={running} onSubmit={submit}>
+            <span className={styles.mark} aria-hidden="true">
+              <Sparkle size={25} weight="fill" />
+            </span>
+            <input
+              ref={inputRef}
+              className={styles.input}
+              placeholder={t.canvas.placeholder}
+              aria-label={t.canvas.inputLabel}
+              value={prompt}
+              onChange={(event) => setPrompt(event.target.value)}
+            />
+            <button
+              type={running ? 'button' : 'submit'}
+              className={styles.submit}
+              aria-label={running ? t.canvas.stopGeneration : t.canvas.submit}
+              title={running ? t.canvas.stopGeneration : t.canvas.submit}
+              onClick={running ? stopRun : undefined}
+              disabled={status !== 'ready'}
+            >
+              {running ? (
+                <Stop size={20} weight="fill" aria-hidden="true" />
+              ) : (
+                <PaperPlaneRight size={20} weight="fill" aria-hidden="true" />
+              )}
+            </button>
+          </form>
+        )}
       </div>
 
       {nativeCanvas && (

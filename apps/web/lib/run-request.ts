@@ -13,10 +13,7 @@ export interface RunRequestSource {
   temporaryModel?: string | null;
   /** Cross-run memory over this diagram (design D14′ §4); omitted = first turn. */
   session?: Session;
-  /**
-   * Whether this host can show a question card and relay the answer (spec 09 §3.2). Until the
-   * canvas has one, the loop runs without `ask` and says so in its summary.
-   */
+  /** Whether the active client and its UI can relay answers during this run. */
   canAsk?: boolean;
   /** Soft budget override (spec 05 §12.5); omitted = protocol defaults. */
   budget?: RunBudget;

@@ -16,7 +16,7 @@ export default async function CanvasPage({ params }: CanvasPageProps) {
   const { id } = await params;
   return (
     <Suspense fallback={null}>
-      <CanvasWorkspace diagramId={id} />
+      <CanvasWorkspace key={id} diagramId={id} />
     </Suspense>
   );
 }

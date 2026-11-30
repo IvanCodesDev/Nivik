@@ -100,7 +100,7 @@ for (const scenario of [
     }
 
     // Exercise the real Worker and SDK. Only the provider's SSE responses are fixtures.
-    const turns = [
+    const turns: { name: string; input: Record<string, unknown> }[] = [
       {
         name: 'applyActions',
         input: {
@@ -118,10 +118,30 @@ for (const scenario of [
       },
       { name: 'finish', input: { summary: 'Added the planner and executor.' } },
     ];
+    const answer = 'Focus on scheduling and running tools.';
+    if (sameTab) {
+      turns.unshift({
+        name: 'ask',
+        input: {
+          text: 'Which system do you mean?',
+          choices: ['The hosted service'],
+          allowFreeText: true,
+        },
+      });
+    }
     let calls = 0;
     await context.route('**/test-model/v1/chat/completions', async (route) => {
       expect(await route.request().headerValue('authorization')).toBe(`Bearer ${testKey}`);
       const turn = turns[calls++];
+      if (sameTab && calls === 2) {
+        const messages = route.request().postDataJSON().messages as {
+          role: string;
+          content: unknown;
+        }[];
+        expect(
+          messages.some((m) => m.role === 'tool' && JSON.stringify(m.content).includes(answer)),
+        ).toBe(true);
+      }
       if (!turn) return route.abort();
       const tool = {
         index: 0,
@@ -151,6 +171,12 @@ for (const scenario of [
       .getByLabel('Describe your diagram')
       .fill(fresh ? '画出稿件分头核查、退修和刊发的过程' : 'harness架构图');
     await page.getByRole('button', { name: 'Create diagram' }).click();
+    if (sameTab) {
+      await expect(page.getByText('Which system do you mean?')).toBeVisible();
+      expect(await page.evaluate(() => window.__nivik?.diagram()?.nodes.length)).toBe(0);
+      await page.getByLabel('Enter your answer').fill(answer);
+      await page.getByRole('button', { name: 'Send answer' }).click();
+    }
     if (!sameTab && !deviceKey) {
       const password = page.getByLabel('API key for DeepSeek', { exact: true });
       await expect(password).toBeFocused();
@@ -168,7 +194,7 @@ for (const scenario of [
     await expect
       .poll(() => page.evaluate(() => window.__nivik?.diagram()?.nodes.map((n) => n.label)))
       .toEqual(fresh ? reviewNodes.map((n) => n[1]) : ['Planner', 'Executor']);
-    expect(calls).toBe(2);
+    expect(calls).toBe(sameTab ? 3 : 2);
     await expect
       .poll(() => page.evaluate(() => window.__nivik?.diagram()?.edges.length))
       .toBe(fresh ? reviewLinks.length : 1);

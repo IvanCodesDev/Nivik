@@ -1,0 +1,23 @@
+{
+  "name": "@nivik/renderer-drawio",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "sideEffects": false,
+  "exports": {
+    ".": "./src/live.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@nivik/ir": "workspace:*",
+    "@nivik/layout": "workspace:*",
+    "@nivik/renderer-core": "workspace:*",
+    "@nivik/ui": "workspace:*",
+    "fflate": "0.8.3"
+  },
+  "devDependencies": {
+    "typescript": "5.9.3"
+  }
+}

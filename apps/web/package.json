@@ -4,8 +4,8 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "dev": "next dev",
-    "build": "next build",
+    "dev": "node ../../packages/renderer-drawio/prepare-editor.mjs && next dev",
+    "build": "node ../../packages/renderer-drawio/prepare-editor.mjs && next build",
     "start": "next start",
     "typecheck": "tsc --noEmit"
   },
@@ -16,6 +16,7 @@
     "@nivik/layout": "workspace:*",
     "@nivik/protocol": "workspace:*",
     "@nivik/renderer-core": "workspace:*",
+    "@nivik/renderer-drawio": "workspace:*",
     "@nivik/renderer-excalidraw": "workspace:*",
     "@nivik/storage": "workspace:*",
     "@nivik/templates": "workspace:*",

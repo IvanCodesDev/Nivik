@@ -87,6 +87,9 @@ importers:
       '@nivik/renderer-core':
         specifier: workspace:*
         version: link:../../packages/renderer-core
+      '@nivik/renderer-drawio':
+        specifier: workspace:*
+        version: link:../../packages/renderer-drawio
       '@nivik/renderer-excalidraw':
         specifier: workspace:*
         version: link:../../packages/renderer-excalidraw
@@ -239,6 +242,28 @@ importers:
       '@nivik/layout':
         specifier: workspace:*
         version: link:../layout
+    devDependencies:
+      typescript:
+        specifier: 5.9.3
+        version: 5.9.3
+
+  packages/renderer-drawio:
+    dependencies:
+      '@nivik/ir':
+        specifier: workspace:*
+        version: link:../ir
+      '@nivik/layout':
+        specifier: workspace:*
+        version: link:../layout
+      '@nivik/renderer-core':
+        specifier: workspace:*
+        version: link:../renderer-core
+      '@nivik/ui':
+        specifier: workspace:*
+        version: link:../ui
+      fflate:
+        specifier: 0.8.3
+        version: 0.8.3
     devDependencies:
       typescript:
         specifier: 5.9.3
@@ -3055,6 +3080,9 @@ packages:
     peerDependenciesMeta:
       picomatch:
         optional: true
+
+  fflate@0.8.3:
+    resolution: {integrity: sha512-tbZNuJrLwGUp3zshBtdy4W+ORxZuIh8a5ilyIEQDC5rY1f3U20JMry0Ll3WBzU58EZKsEuJFXhb5gwv8CsPvgA==}
 
   fill-range@7.1.1:
     resolution: {integrity: sha512-YsGpe3WHLK8ZYi4tWDg2Jy3ebRz2rXowDxnld4bkQB00cc/1Zw9AWnC0i9ztDJitivtQvaI9KaLyKrc+hBW0yg==}
@@ -6590,6 +6618,8 @@ snapshots:
   fdir@6.5.0(picomatch@4.0.7):
     optionalDependencies:
       picomatch: 4.0.7
+
+  fflate@0.8.3: {}
 
   fill-range@7.1.1:
     dependencies:

@@ -122,6 +122,13 @@
   z-index: 1;
 }
 
+.renderer[data-renderer="drawio"] iframe {
+  width: 100%;
+  height: 100%;
+  display: block;
+  border: 0;
+}
+
 /* Reserve the navigation row when the centered tool strip cannot fit beside the page switcher. */
 @media (max-width: 1240px) {
   .renderer :global(.excalidraw .App-menu_top),

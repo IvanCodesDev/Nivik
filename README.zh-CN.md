@@ -99,6 +99,8 @@ pnpm dev
 - Web 产品：[http://localhost:3000](http://localhost:3000)
 - Agent Runtime 健康检查：[http://127.0.0.1:3400/healthz](http://127.0.0.1:3400/healthz)
 
+在「设置 → 通用」中可将 draw.io 设为新图表的默认渲染器，也可以直接[打开 draw.io 画布](http://localhost:3000/canvas/new?renderer=drawio)。首次启动或构建 Web 应用时会下载并校验约 54 MB 的官方编辑器，此后从本地加载。离线安装时，可将 `NIVIK_DRAWIO_ARCHIVE` 指向 [v32.7.10 的 draw.war](https://github.com/jgraph/drawio/releases/tag/v32.7.10)。
+
 需要时也可以只启动一端：
 
 ```bash

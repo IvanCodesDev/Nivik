@@ -24,6 +24,14 @@ describe('openDiagram', () => {
     expect(await repo.get(diagramId)).toBeDefined();
   });
 
+  it('stores the selected renderer on creation and reuses it when the default changes', async () => {
+    const diagramId = id();
+    const created = await openDiagram(repo, diagramId, { name: 'Chart', renderer: 'drawio' });
+    expect(created.ir.renderer.preferred).toBe('drawio');
+    const reopened = await openDiagram(repo, diagramId, { name: 'Chart', renderer: 'excalidraw' });
+    expect(reopened.ir.renderer.preferred).toBe('drawio');
+  });
+
   it('resolves two concurrent opens of a new id to the same record', async () => {
     const diagramId = id();
     const [a, b] = await Promise.all([

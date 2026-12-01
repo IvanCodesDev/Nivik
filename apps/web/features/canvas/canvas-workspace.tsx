@@ -11,7 +11,7 @@ import { type CSSProperties, type FormEvent, useEffect, useRef, useState } from 
 import { ChoiceDialog } from '@/components/choice-dialog';
 import { TopBar } from '@/components/top-bar';
 import { type AgentClient, resolveAgentClient, resolveRuntimeUrl } from '@/lib/agent-client';
-import { RENDERERS, type RendererId } from '@/lib/data/integrations';
+import { RENDERERS } from '@/lib/data/integrations';
 import { findTemplate } from '@/lib/data/templates';
 import { installDebugHook } from '@/lib/debug-hook';
 import { useLocale, useT } from '@/lib/i18n/provider';
@@ -29,7 +29,6 @@ import {
   canvasBackgroundVar,
   type KeyStorage,
   type ProviderConfig,
-  type SettingsRenderer,
   useSettingsStore,
 } from '@/lib/stores/settings-store';
 import { useResolvedTheme } from '@/lib/theme/use-resolved-theme';
@@ -43,11 +42,6 @@ import { SketchHint } from './sketch-hint';
 const RendererHost = dynamic(() => import('./renderer-host').then((m) => m.RendererHost), {
   ssr: false,
 });
-
-function resolveRenderer(param: string | null, fallback: SettingsRenderer): RendererId {
-  const match = RENDERERS.find((r) => r.id === param?.toLowerCase());
-  return match ? match.id : fallback;
-}
 
 interface CanvasWorkspaceProps {
   diagramId: string;
@@ -66,6 +60,7 @@ export function CanvasWorkspace({ diagramId }: CanvasWorkspaceProps) {
   const inputRef = useRef<HTMLInputElement>(null);
 
   const saved = useSettingsStore((s) => s.saved);
+  const settingsReady = useSettingsStore((s) => s.hydrated);
   const activeRun = useRef<{ run: RunOrchestrator; client: AgentClient } | null>(null);
   const [reply, setReply] = useState('');
   const theme = useResolvedTheme(saved.theme);
@@ -84,8 +79,11 @@ export function CanvasWorkspace({ diagramId }: CanvasWorkspaceProps) {
   const setReview = useRunStore((s) => s.setReview);
 
   const template = findTemplate(params.get('template'));
+  const explicitRenderer = RENDERERS.find(
+    (r) => r.id === params.get('renderer')?.toLowerCase(),
+  )?.id;
   const renderer = RENDERERS.find(
-    (r) => r.id === resolveRenderer(params.get('renderer'), saved.renderer),
+    (r) => r.id === (explicitRenderer ?? diagram?.renderer.preferred ?? saved.renderer),
   );
   const validId = isId(diagramId);
 
@@ -116,17 +114,21 @@ export function CanvasWorkspace({ diagramId }: CanvasWorkspaceProps) {
 
   // Open (or create) the stored diagram for this route; leaving the page resets the store.
   useEffect(() => {
-    if (!validId) return;
+    if (!validId || !settingsReady) return;
     diagramStore
       .getState()
-      .load(diagramId, { name: initialNameRef.current })
+      .load(diagramId, {
+        name: initialNameRef.current,
+        renderer: useSettingsStore.getState().saved.renderer,
+        overrideRenderer: explicitRenderer,
+      })
       .catch((error: unknown) => {
         toastRef.current(error instanceof Error ? error.message : tRef.current.canvas.failed, {
           tone: 'light',
         });
       });
     return () => diagramStore.getState().reset();
-  }, [diagramId, validId]);
+  }, [diagramId, validId, explicitRenderer, settingsReady]);
 
   const notify = (notice: RunNotice) => {
     if (diagramStore.getState().diagram?.id !== diagramId) return;
@@ -188,6 +190,15 @@ export function CanvasWorkspace({ diagramId }: CanvasWorkspaceProps) {
     onEmptyChange: setCanvasEmpty,
     onSelectionChange: setSelection,
     onViewportChange: setViewport,
+    onRendererStateChange:
+      renderer?.id === 'drawio'
+        ? (state) => {
+            void diagramStore
+              .getState()
+              .saveDrawioState(diagramId, state)
+              .catch((error) => toast(t.canvas.applyFailed(String(error)), { tone: 'light' }));
+          }
+        : undefined,
     onWarning: (warning) => toast(warning.message, { tone: 'light' }),
     onError: (error) => toast(t.canvas.rendererError(error.message), { tone: 'light' }),
   };
@@ -304,10 +315,11 @@ export function CanvasWorkspace({ diagramId }: CanvasWorkspaceProps) {
 
   return (
     <div className={styles.workspace} style={canvasStyle} data-diagram-id={diagramId}>
-      {validId && diagram && status === 'ready' ? (
+      {validId && diagram?.id === diagramId && status === 'ready' ? (
         <RendererHost
           key={diagram.id}
           initial={diagram}
+          renderer={renderer?.id ?? 'excalidraw'}
           theme={theme}
           locale={locale}
           hooks={hooks}
@@ -327,7 +339,11 @@ export function CanvasWorkspace({ diagramId }: CanvasWorkspaceProps) {
 
       {currentRun && <RunStatusPill run={currentRun} onStop={stopRun} />}
 
-      {status === 'ready' && canvasEmpty && nodeCount === 0 && !running && <SketchHint />}
+      {renderer?.id !== 'drawio' &&
+        status === 'ready' &&
+        canvasEmpty &&
+        nodeCount === 0 &&
+        !running && <SketchHint />}
 
       <div className={styles.composerWrap}>
         {review && !running && (
@@ -338,7 +354,7 @@ export function CanvasWorkspace({ diagramId }: CanvasWorkspaceProps) {
             onUndo={undoRun}
           />
         )}
-        {renderer && !keyRequest && !question && !reply && (
+        {renderer && renderer.id !== 'drawio' && !keyRequest && !question && !reply && (
           <span className={styles.rendererTag}>
             <Image src={renderer.logo} alt="" width={14} height={14} />
             {renderer.name}
@@ -405,8 +421,12 @@ export function CanvasWorkspace({ diagramId }: CanvasWorkspaceProps) {
           />
         ) : (
           <form className={styles.composer} aria-busy={running} onSubmit={submit}>
-            <span className={styles.mark} aria-hidden="true">
-              <Sparkle size={25} weight="fill" />
+            <span className={styles.mark}>
+              {renderer?.id === 'drawio' ? (
+                <Image src={renderer.logo} alt="draw.io" width={22} height={22} />
+              ) : (
+                <Sparkle aria-hidden="true" size={25} weight="fill" />
+              )}
             </span>
             <input
               ref={inputRef}

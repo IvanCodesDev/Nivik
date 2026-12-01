@@ -93,6 +93,8 @@ The development command starts both applications:
 - Web product: [http://localhost:3000](http://localhost:3000)
 - Agent Runtime health check: [http://127.0.0.1:3400/healthz](http://127.0.0.1:3400/healthz)
 
+Choose draw.io in Settings → General for new diagrams, or [open a draw.io canvas](http://localhost:3000/canvas/new?renderer=drawio). The first web startup or build downloads and verifies the official editor (about 54 MB). Subsequent runs use local assets. For an offline installation, point `NIVIK_DRAWIO_ARCHIVE` to the [v32.7.10 draw.war](https://github.com/jgraph/drawio/releases/tag/v32.7.10).
+
 Run only one side when needed:
 
 ```bash

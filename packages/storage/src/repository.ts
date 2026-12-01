@@ -261,10 +261,14 @@ export class DiagramRepository {
    * Renderer-side metadata (`renderer.preferred`, `renderer.state`) is stored straight into the IR
    * without a version (spec 04 §5.6 / 06 §2.1).
    */
-  async updateRenderer(id: Id, renderer: Diagram['renderer']): Promise<DiagramRecord> {
+  async updateRenderer(
+    id: Id,
+    update: Diagram['renderer'] | ((current: Diagram['renderer']) => Diagram['renderer']),
+  ): Promise<DiagramRecord> {
     const { db } = this;
     return db.transaction('rw', db.diagrams, async () => {
       const record = await this.require(id);
+      const renderer = typeof update === 'function' ? update(record.ir.renderer) : update;
       const next: DiagramRecord = {
         ...record,
         ir: { ...record.ir, renderer },

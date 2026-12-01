@@ -3,8 +3,8 @@
 import '@excalidraw/excalidraw/index.css';
 import type { Diagram } from '@nivik/ir';
 import type { LiveHooks, LiveSession } from '@nivik/renderer-core';
-import { excalidrawAdapter } from '@nivik/renderer-excalidraw';
 import { useEffect, useRef } from 'react';
+import type { RendererId } from '@/lib/data/integrations';
 import styles from './canvas.module.css';
 
 declare global {
@@ -17,6 +17,7 @@ declare global {
 export interface RendererHostProps {
   /** Diagram at mount time; later versions reach the canvas through `LiveSession.apply`. */
   initial: Diagram;
+  renderer: RendererId;
   theme: 'light' | 'dark';
   locale: string;
   hooks: LiveHooks;
@@ -32,10 +33,17 @@ function backgroundOf(host: HTMLElement): string | undefined {
 /**
  * Spec 07 §3 `<RendererHost/>`: owns the adapter's DOM host. Mounting is async, so a cleanup that
  * runs before the mount resolves (StrictMode, fast navigation) destroys the session on arrival.
- * Only theme and locale remount; everything else is read through refs so the canvas is never torn
+ * The renderer, theme and locale control remounts; other inputs are read through refs so the canvas is never torn
  * down because the parent re-rendered. Switching diagrams is the parent's job (`key={diagram.id}`).
  */
-export function RendererHost({ initial, theme, locale, hooks, onSession }: RendererHostProps) {
+export function RendererHost({
+  initial,
+  renderer,
+  theme,
+  locale,
+  hooks,
+  onSession,
+}: RendererHostProps) {
   const hostRef = useRef<HTMLDivElement>(null);
   const initialRef = useRef(initial);
   const hooksRef = useRef(hooks);
@@ -46,8 +54,7 @@ export function RendererHost({ initial, theme, locale, hooks, onSession }: Rende
 
   useEffect(() => {
     const host = hostRef.current;
-    const mount = excalidrawAdapter.mount;
-    if (!host || !mount) return;
+    if (!host) return;
     const assetPath = process.env.NEXT_PUBLIC_EXCALIDRAW_ASSET_PATH;
     if (assetPath) window.EXCALIDRAW_ASSET_PATH = assetPath;
 
@@ -64,36 +71,41 @@ export function RendererHost({ initial, theme, locale, hooks, onSession }: Rende
       onError: (error) => hooksRef.current.onError?.(error),
     };
     const background = backgroundOf(host);
-    mount(host, initialRef.current, forward, {
-      theme,
-      locale,
-      ...(background ? { background } : {}),
-    }).then(
-      (mounted) => {
-        if (cancelled) {
-          mounted.destroy();
-          return;
-        }
-        session = mounted;
-        onSessionRef.current(mounted);
-      },
-      (error: unknown) => {
-        if (cancelled) return;
-        hooksRef.current.onError?.(error instanceof Error ? error : new Error(String(error)));
-      },
-    );
+    const start = async () => {
+      const mount =
+        renderer === 'drawio'
+          ? (await import('@nivik/renderer-drawio')).mountDrawio
+          : (await import('@nivik/renderer-excalidraw')).excalidrawAdapter.mount;
+      if (cancelled || !mount) return;
+      const mounted = await mount(host, initialRef.current, forward, {
+        theme,
+        locale,
+        ...(background ? { background } : {}),
+      });
+      if (cancelled) {
+        mounted.destroy();
+        return;
+      }
+      session = mounted;
+      onSessionRef.current(mounted);
+    };
+    void start().catch((error: unknown) => {
+      if (cancelled) return;
+      hooksRef.current.onError?.(error instanceof Error ? error : new Error(String(error)));
+    });
     return () => {
       cancelled = true;
       session?.destroy();
       session = null;
       onSessionRef.current(null);
     };
-  }, [theme, locale]);
+  }, [renderer, theme, locale]);
 
   return (
     <div
       ref={hostRef}
       className={styles.renderer}
+      data-renderer={renderer}
       data-testid="renderer-host"
       data-diagram-id={initial.id}
     />

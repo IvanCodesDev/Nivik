@@ -15,7 +15,7 @@ import type { DiagramRepository, PersistOptions } from '@nivik/storage';
 import { useStore } from 'zustand';
 import { createStore, type StoreApi } from 'zustand/vanilla';
 import { runLayout } from '@/lib/layout-pipeline';
-import { getRepository, openDiagram } from '@/lib/repository';
+import { getRepository, type OpenDiagramInit, openDiagram } from '@/lib/repository';
 import { useRendererStore } from './renderer-store';
 
 export interface HistoryEntry {
@@ -59,7 +59,8 @@ export interface DiagramState {
   status: 'idle' | 'loading' | 'ready' | 'error';
   error: string | null;
   history: { undo: HistoryEntry[]; redo: HistoryEntry[] };
-  load(id: Id, init: { name: string }): Promise<Diagram>;
+  load(id: Id, init: OpenDiagramInit): Promise<Diagram>;
+  saveDrawioState(id: Id, state: unknown): Promise<void>;
   apply(cs: ChangeSet, opts?: ApplyOptions): Promise<ApplyOutcome>;
   undo(): Promise<ApplyOutcome | null>;
   redo(): Promise<ApplyOutcome | null>;
@@ -253,6 +254,18 @@ export function createDiagramStore(deps: DiagramStoreDeps): StoreApi<DiagramStat
           }
           throw error;
         }
+      },
+
+      saveDrawioState(id, state) {
+        return serial(async () => {
+          const record = await deps.repo().updateRenderer(id, (current) => ({
+            ...current,
+            state: { ...current.state, drawio: state },
+          }));
+          set((s) =>
+            s.diagram?.id === id ? { diagram: { ...s.diagram, renderer: record.ir.renderer } } : {},
+          );
+        });
       },
 
       reset() {

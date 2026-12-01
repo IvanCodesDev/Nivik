@@ -29,8 +29,13 @@ const build = (overrides: Partial<Parameters<typeof buildRunRequest>[0]> = {}) =
   });
 
 describe('buildRunRequest', () => {
-  it('sends the diagram document untouched', () => {
-    expect(build().diagram).toBe(diagram);
+  it('sends the editable IR while keeping native editor snapshots on the device', () => {
+    const withSnapshot = {
+      ...diagram,
+      renderer: { ...diagram.renderer, state: { drawio: { xml: 'native drawing' } } },
+    };
+    expect(build({ diagram: withSnapshot }).diagram).toEqual(diagram);
+    expect(withSnapshot.renderer.state.drawio.xml).toBe('native drawing');
   });
 
   it('hints only the renderer; the diagram type is the agent plan, never a preference', () => {

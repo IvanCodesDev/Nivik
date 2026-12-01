@@ -15,7 +15,11 @@ declare global {
   interface Window {
     /** Installed by `apps/web/lib/debug-hook.ts` when the app runs with NEXT_PUBLIC_NIVIK_E2E=1. */
     __nivik?: {
-      diagram(): { nodes: NodeView[]; edges: unknown[] } | null;
+      diagram(): {
+        nodes: NodeView[];
+        edges: unknown[];
+        renderer: { state: { drawio?: { xml: string } } };
+      } | null;
       viewport(): { x: number; y: number; zoom: number };
     };
   }
@@ -52,6 +56,40 @@ async function useTestRuntime(page: Page) {
     );
   });
 }
+
+test('draw.io renders a generated diagram, saves a native edit and reopens it from the library', async ({
+  page,
+}) => {
+  await useTestRuntime(page);
+  await page.route('**/v1/runs', async (route) => {
+    expect(route.request().postDataJSON().hints.renderer).toBe('drawio');
+    await finishTestRun(route);
+  });
+  await page.goto('/canvas/new?renderer=drawio&prompt=Intake%20-%3E%20Dispatch');
+  const editor = page.frameLocator('iframe[title="draw.io"]');
+  const drawing = editor.locator('.geDiagramContainer');
+  await expect(drawing).toBeVisible();
+  await page.getByRole('button', { name: 'Create diagram' }).click();
+  const label = drawing.getByText('Intake', { exact: true });
+  await expect(label).toBeVisible();
+  await expect(drawing.getByText('Dispatch', { exact: true })).toBeVisible();
+  await expect.poll(() => edgeCount(page)).toBe(1);
+  await label.dblclick();
+  const edit = editor.locator('[contenteditable="true"]').filter({ visible: true }).first();
+  await expect(edit).toBeFocused();
+  await edit.fill('Review request');
+  await edit.press('F2');
+  await expect
+    .poll(() => nodes(page).then((ns) => ns.map((n) => n.label)))
+    .toContain('Review request');
+  const url = new URL(page.url());
+  await page.goto('/library');
+  await page.locator('button.nv-folder__open').first().click();
+  await expect(page).toHaveURL(new URL(url.pathname, url.origin).href);
+  await expect(drawing.getByText('Review request', { exact: true })).toBeVisible();
+  await expect(drawing.getByText('Dispatch', { exact: true })).toBeVisible();
+  await expect(page.locator('.excalidraw')).toHaveCount(0);
+});
 
 async function finishTestRun(route: Route, summary?: string) {
   const request = RunRequestSchema.parse(route.request().postDataJSON());

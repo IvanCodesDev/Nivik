@@ -37,7 +37,7 @@ export function buildRunRequest({
   budget,
 }: RunRequestSource): RunRequestInput {
   return {
-    diagram,
+    diagram: { ...diagram, renderer: { ...diagram.renderer, state: {} } },
     prompt,
     // No diagram type travels with the request: the agent classifies the diagram in its plan.
     hints: { renderer },

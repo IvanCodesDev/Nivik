@@ -1,4 +1,4 @@
-import { createDiagram, type Id } from '@nivik/ir';
+import { createDiagram, type Id, type RendererId } from '@nivik/ir';
 import { type DiagramRecord, DiagramRepository, NivikDB, StorageError } from '@nivik/storage';
 
 let repository: DiagramRepository | null = null;
@@ -15,6 +15,8 @@ export function setRepository(repo: DiagramRepository | null): void {
 
 export interface OpenDiagramInit {
   name: string;
+  renderer?: RendererId;
+  overrideRenderer?: RendererId;
 }
 
 /**
@@ -28,9 +30,18 @@ export async function openDiagram(
   init: OpenDiagramInit,
 ): Promise<DiagramRecord> {
   const existing = await repo.get(id);
-  if (existing) return repo.update(id, { lastOpenedAt: Date.now() });
+  if (existing) {
+    const preferred = init.overrideRenderer;
+    if (preferred && preferred !== existing.ir.renderer.preferred) {
+      await repo.updateRenderer(id, (current) => ({ ...current, preferred }));
+    }
+    return repo.update(id, { lastOpenedAt: Date.now() });
+  }
   try {
-    return await repo.create(createDiagram({ id, name: init.name, type: 'generic' }));
+    const diagram = createDiagram({ id, name: init.name, type: 'generic' });
+    diagram.renderer.preferred =
+      init.overrideRenderer ?? init.renderer ?? diagram.renderer.preferred;
+    return await repo.create(diagram);
   } catch (error) {
     if (error instanceof StorageError && error.code === 'E_DIAGRAM_EXISTS') return repo.require(id);
     throw error;

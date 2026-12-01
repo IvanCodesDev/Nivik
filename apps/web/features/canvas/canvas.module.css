@@ -116,6 +116,10 @@
   overflow: hidden;
 }
 
+:global(html):has(.renderer[data-renderer="drawio"]) {
+  scrollbar-gutter: auto;
+}
+
 .renderer {
   position: fixed;
   inset: 0;
@@ -131,6 +135,10 @@
 
 /* Reserve the navigation row when the centered tool strip cannot fit beside the page switcher. */
 @media (max-width: 1240px) {
+  .renderer[data-renderer="drawio"] {
+    top: var(--nv-topbar-height);
+  }
+
   .renderer :global(.excalidraw .App-menu_top),
   .renderer :global(.excalidraw--mobile .App-top-bar) {
     margin-top: var(--nv-topbar-height);
@@ -632,6 +640,19 @@
   .composerWrap {
     bottom: 84px;
     width: calc(100% - 24px);
+  }
+
+  /* Give draw.io's native windows and page tabs their own hit area above the prompt. */
+  .workspace:has(.renderer[data-renderer="drawio"]) {
+    --prompt-bottom: max(12px, env(safe-area-inset-bottom));
+  }
+
+  .renderer[data-renderer="drawio"] {
+    bottom: calc(64px + var(--prompt-bottom) + 8px);
+  }
+
+  .renderer[data-renderer="drawio"] ~ .composerWrap {
+    bottom: var(--prompt-bottom);
   }
 
   .composer {

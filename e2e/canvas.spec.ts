@@ -57,6 +57,137 @@ async function useTestRuntime(page: Page) {
   });
 }
 
+test('draw.io keeps one editing toolbar and supports native insert and zoom', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto('/canvas/new?renderer=drawio');
+  const editor = page.frameLocator('iframe[title="draw.io"]');
+  const toolbar = editor.locator('.geMenubarContainer');
+  await expect(editor.locator('.geTabContainer')).toBeHidden();
+  await expect(page.getByRole('img', { name: 'draw.io', exact: true })).toBeVisible();
+  const zoom = editor.getByTitle('Zoom In (Ctrl +)', { exact: true });
+  await zoom.click();
+  await expect
+    .poll(() => page.evaluate(() => window.__nivik?.viewport().zoom ?? 0))
+    .toBeGreaterThan(1);
+  await toolbar.getByRole('button', { name: 'Insert', exact: true }).click();
+  await editor.getByText('Rectangle', { exact: true }).last().click();
+  await expect
+    .poll(() => page.evaluate(() => window.__nivik?.diagram()?.renderer.state.drawio?.xml ?? ''))
+    .toContain('vertex="1"');
+  for (const width of [1440, 390]) {
+    await page.setViewportSize({ width, height: 844 });
+    const box = await toolbar.boundingBox();
+    const nav = await page.locator('header').boundingBox();
+    if (!box || !nav) throw new Error('Missing canvas navigation');
+    expect(Math.abs(box.x + box.width / 2 - width / 2)).toBeLessThan(2);
+    expect(box.width).toBeLessThan(width - 20);
+    if (width === 390) expect(box.y).toBeGreaterThanOrEqual(nav.y + nav.height);
+    else expect(box.y + box.height).toBeLessThanOrEqual(nav.y + nav.height);
+  }
+  await toolbar.getByTitle('Shapes', { exact: true }).click();
+  await editor
+    .locator('.geSidebarFooter')
+    .getByRole('button', { name: /More Shapes/ })
+    .click();
+  await expect(editor.locator('.geDialog:visible')).toBeVisible();
+});
+
+test('draw.io opens side windows below navigation and inserts a table from the picker', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto('/canvas/new?renderer=drawio');
+  const editor = page.frameLocator('iframe[title="draw.io"]');
+  const toolbar = editor.locator('.geMenubarContainer');
+  const header = await page.locator('header').boundingBox();
+  if (!header) throw new Error('Missing navigation');
+  for (const title of ['Shapes', 'Format (Ctrl+Shift+P)']) {
+    await toolbar.getByTitle(title, { exact: true }).click();
+    const panel = editor.locator('div.mxWindow:visible').last();
+    await expect(panel).toBeVisible();
+    expect((await panel.boundingBox())?.y).toBeGreaterThan(header.y + header.height);
+    await toolbar.getByTitle(title, { exact: true }).click();
+  }
+  await toolbar.getByTitle('Insert', { exact: true }).click();
+  await editor.getByText('Table', { exact: true }).hover();
+  const grid = editor.locator('.geInsertTablePicker:visible');
+  const cell = grid.locator('tr').nth(2).locator('td').nth(3);
+  await cell.hover();
+  await expect(editor.getByText('4x3', { exact: true })).toBeVisible();
+  await cell.click();
+  await expect(grid).toHaveCount(0);
+  await expect
+    .poll(() => page.evaluate(() => window.__nivik?.diagram()?.renderer.state.drawio?.xml))
+    .toContain('shape=table');
+});
+
+test('draw.io keeps a dropped shape in scale during a swipe and its selection tools reachable', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto('/canvas/new?renderer=drawio');
+  const editor = page.frameLocator('iframe[title="draw.io"]');
+  const drawing = editor.locator('.geDiagramContainer');
+  await editor.getByTitle('Shapes', { exact: true }).click();
+  const rectangle = editor
+    .locator('div.mxWindow')
+    .getByRole('button', { name: 'Rectangle', exact: true })
+    .first();
+  await rectangle.dragTo(drawing, { targetPosition: { x: 1280, y: 55 } });
+  const shape = drawing.locator('svg rect[pointer-events="all"][stroke]').first();
+  await shape.click();
+  const tools = drawing.locator('.geSmInlineToolbar');
+  await expect(tools).toBeVisible();
+  const header = await page.locator('header').boundingBox();
+  const toolbar = await tools.boundingBox();
+  const before = await shape.boundingBox();
+  if (!header || !toolbar || !before) throw new Error('Missing editor bounds');
+  expect(toolbar.y).toBeGreaterThanOrEqual(header.y + header.height);
+  await tools.locator('[title]').first().click({ trial: true });
+
+  await page.mouse.move(1200, 220);
+  for (let i = 0; i < 10; i++) await page.mouse.wheel(0, 4);
+  await expect.poll(() => shape.boundingBox().then((b) => b?.y)).toBeCloseTo(before.y - 40, 0);
+  expect((await shape.boundingBox())?.width).toBeCloseTo(before.width, 0);
+  await page.keyboard.down('Control');
+  await page.mouse.wheel(0, -100);
+  await page.keyboard.up('Control');
+  await expect.poll(() => shape.boundingBox().then((b) => b?.width)).toBeGreaterThan(before.width);
+});
+
+for (const theme of ['light', 'dark'] as const) {
+  test(`draw.io native menus and dialogs follow the ${theme} canvas theme`, async ({ page }) => {
+    await page.emulateMedia({ colorScheme: theme === 'dark' ? 'light' : 'dark' });
+    await page.addInitScript((theme) => {
+      localStorage.setItem(
+        'nivik.settings.v2',
+        JSON.stringify({ version: 0, state: { saved: { theme } } }),
+      );
+    }, theme);
+    await page.goto('/canvas/new?renderer=drawio');
+    const editor = page.frameLocator('iframe[title="draw.io"]');
+    await editor.getByTitle('Diagram', { exact: true }).click();
+    const menu = editor.locator('div.mxPopupMenu:visible').first();
+    const dialog = editor.locator('.geDialog:visible').last();
+    const colors = await page.evaluate(() => {
+      const sample = document.createElement('span');
+      document.body.append(sample);
+      const resolve = (token: string) => {
+        sample.style.backgroundColor = `var(--nv-${token})`;
+        return getComputedStyle(sample).backgroundColor;
+      };
+      const colors = { menu: resolve('glass-liquid'), dialog: resolve('glass') };
+      sample.remove();
+      return colors;
+    });
+    await expect(menu).toHaveCSS('background-color', colors.menu);
+    await menu.getByText('Page Setup...', { exact: true }).click();
+    await expect(dialog).toHaveCSS('background-color', colors.dialog);
+    await dialog.getByRole('button', { name: 'Apply', exact: true }).click();
+    await expect(dialog).toHaveCount(0);
+  });
+}
+
 test('draw.io renders a generated diagram, saves a native edit and reopens it from the library', async ({
   page,
 }) => {

@@ -1,0 +1,363 @@
+@import url("/vendor/drawio/tokens.css");
+
+/* Loaded only by the embedded editor. Keep draw.io's native commands, shortcuts and menus. */
+.nivik-drawio {
+  --tool-surface: #fff;
+  --tool-border: #e5e3ec;
+  --tool-ink: #373540;
+  --tool-hover: #f1eef9;
+}
+
+.nivik-drawio:has(.geDarkMode), .nivik-drawio.geDarkMode {
+  --tool-surface: #282730;
+  --tool-border: #474652;
+  --tool-ink: #f1eff7;
+  --tool-hover: #403a51;
+}
+
+.nivik-drawio body.geEditor {
+  background-color: light-dark(var(--nv-canvas-white), var(--dark-color));
+}
+
+.nivik-drawio body > .geDiagramContainer {
+  position: absolute !important;
+  /* Native selection tools are positioned within the graph viewport. Reserve
+     the host navigation row so they cannot appear underneath its buttons. */
+  inset: var(--nv-topbar-height) 0 0 !important;
+  margin: 0 !important;
+  border: 0 !important;
+  scrollbar-width: none;
+}
+
+.nivik-drawio body > .geTabContainer {
+  display: none !important;
+}
+
+/* Existing multi-page files still need a way to navigate their pages. */
+.nivik-drawio body > .geTabContainer:has(.gePageTab ~ .gePageTab) {
+  display: flex !important;
+  inset: auto auto 12px 12px !important;
+  max-width: calc(100% - 24px);
+  width: max-content;
+  border: 1px solid var(--tool-border);
+  border-radius: 10px;
+  background: var(--tool-surface);
+}
+
+.nivik-drawio .geTabContainer > :not(.geTabScroller) {
+  display: none !important;
+}
+
+.nivik-drawio body > .geMenubarContainer {
+  position: absolute !important;
+  inset: 15px auto auto 50% !important;
+  transform: translateX(-50%);
+  display: flex !important;
+  align-items: center;
+  box-sizing: border-box;
+  width: max-content !important;
+  max-width: calc(100% - 24px);
+  height: 44px !important;
+  padding: 4px !important;
+  gap: 4px;
+  overflow-x: auto;
+  scrollbar-width: none;
+  border: 1px solid var(--tool-border) !important;
+  border-radius: 14px;
+  background: var(--tool-surface) !important;
+  box-shadow: 0 3px 14px rgb(32 26 52 / 7%);
+  font: 500 13px/1 system-ui, sans-serif;
+}
+
+.nivik-drawio .geMenubarContainer > .geButtonGroup {
+  display: flex;
+  flex: none;
+  align-items: center;
+  margin: 0 !important;
+  padding: 0;
+  border: 0 !important;
+  background: transparent !important;
+  box-shadow: none !important;
+}
+
+.nivik-drawio .geMenubarContainer > .geButtonGroup + .geButtonGroup {
+  padding-left: 4px;
+  border-left: 1px solid var(--tool-border) !important;
+  border-radius: 0;
+}
+
+.nivik-drawio .geMenubarContainer .geButtonGroup > .geButton {
+  display: inline-flex;
+  justify-content: center;
+  align-items: center;
+  box-sizing: border-box;
+  height: 32px !important;
+  min-width: 32px;
+  margin: 0 !important;
+  padding: 0 8px !important;
+  color: var(--tool-ink) !important;
+  border: 0 !important;
+  border-radius: 8px !important;
+  box-shadow: none !important;
+  background-color: transparent !important;
+  background-size: 17px;
+  font: inherit;
+}
+
+.nivik-drawio .geMenubarContainer .geButtonGroup > .geButton:is(:hover, :focus-visible, [aria-expanded="true"]):not([disabled]) {
+  background-color: var(--tool-hover) !important;
+}
+
+.nivik-drawio .geMenubarContainer .geStatus:empty {
+  display: none;
+}
+
+/* Size the contents before draw.io measures and places each submenu, including
+   when it opens to the left near the edge of the viewport. */
+.nivik-drawio div.mxPopupMenu > table.mxPopupMenu:has(td.mxPopupMenuItem:not(:empty)) {
+  min-width: min(160px, calc(100vw - 24px));
+}
+
+.nivik-drawio div.mxPopupMenu:has(.geInsertTablePicker) {
+  padding-inline: 12px;
+}
+
+.nivik-drawio .geInsertTablePicker td {
+  padding: 10px;
+}
+
+.nivik-drawio .geInsertTablePicker + div {
+  box-sizing: border-box;
+}
+
+/* Native forms, submenus and palettes are mounted independently under the iframe
+   body. Keep the theme on their roots so diagram cells retain their own colors. */
+@media (forced-colors: none) {
+  .nivik-drawio .geEditor :is(div.mxPopupMenu, div.mxWindow, .geDialog, .geShapePicker, .geSidebarTooltip, div.mxTooltip, .geInlineToolbarUi) {
+    --text-color: var(--nv-ink);
+    --dark-text-color: var(--text-color);
+    --strong-text-color: var(--nv-ink);
+    --dark-strong-text-color: var(--strong-text-color);
+    --secondary-text-color: var(--nv-ink-2);
+    --dark-secondary-text-color: var(--secondary-text-color);
+    --faint-text-color: var(--nv-muted);
+    --dark-faint-text-color: var(--faint-text-color);
+    --ge-panel-color: var(--nv-surface-solid);
+    --ge-dark-panel-color: var(--ge-panel-color);
+    --dialog-color: var(--nv-glass);
+    --dark-dialog-color: var(--dialog-color);
+    --toolbar-color: var(--nv-surface-solid);
+    --dark-toolbar-color: var(--toolbar-color);
+    --border-color: var(--nv-control-border);
+    --dark-border-color: var(--border-color);
+    --dark-button-border-color: var(--border-color);
+    --field-border-color: var(--border-color);
+    --dark-field-border-color: var(--border-color);
+    --field-color: var(--nv-control-bg);
+    --dark-field-color: var(--field-color);
+    --card-color: var(--nv-surface-solid);
+    --dark-card-color: var(--card-color);
+    --soft-color: var(--nv-accent-tint-soft);
+    --dark-soft-color: var(--soft-color);
+    --highlight-color: var(--nv-accent-tint);
+    --soft-hover-color: var(--highlight-color);
+    --dark-soft-hover-color: var(--highlight-color);
+    --inactive-color: var(--soft-color);
+    --dark-highlight-color: var(--soft-color);
+    --primary-color: var(--nv-accent-soft);
+    --primary-hover-color: var(--nv-accent-border-soft);
+    --accent-color: var(--nv-accent-soft);
+    --dark-accent-color: var(--accent-color);
+    --accent-hover-color: var(--nv-accent-border-soft);
+    --dark-active-accent-color: var(--accent-hover-color);
+    --accent-text-color: var(--nv-accent-text);
+    --dark-accent-text-color: var(--accent-text-color);
+    --focus-color: var(--nv-ink-2);
+    --dark-focus-color: var(--focus-color);
+    --selected-color: var(--accent-color);
+    --selected-hover-color: var(--accent-hover-color);
+    color: var(--nv-ink);
+    font-family: var(--nv-font);
+    accent-color: var(--nv-ink-2);
+  }
+
+  .nivik-drawio .geEditor :is(div.mxPopupMenu, div.mxWindow, .geDialog, .geShapePicker, .geSidebarTooltip, div.mxTooltip, :where(.geInlineToolbarUi) .geSmToolbarPanel, :where(.geInlineToolbarUi) .geSmInlineList) {
+    --popup-fill: var(--nv-glass);
+    border: 1px solid var(--nv-glass-liquid-edge) !important;
+    border-radius: var(--nv-radius-xl) !important;
+    background: linear-gradient(180deg, var(--nv-glass-liquid-sheen), transparent 46%), var(--popup-fill) !important;
+    box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--nv-glass-liquid-rim) 45%, transparent),
+      inset 0 1.5px 0 var(--nv-glass-liquid-rim), var(--nv-shadow-glass-liquid) !important;
+    backdrop-filter: blur(28px) saturate(170%);
+  }
+
+  .nivik-drawio .geEditor div.mxPopupMenu {
+    --popup-fill: var(--nv-glass-liquid);
+    padding-block: 7px;
+  }
+
+  .nivik-drawio .geEditor :is(table.mxPopupMenu, table.mxWindow, td.mxWindowTitle, td.mxWindowPane) {
+    background: transparent !important;
+  }
+
+  .nivik-drawio .geEditor table.mxPopupMenu td.mxPopupMenuItem {
+    color: inherit;
+    font: 500 13px/1.4 var(--nv-font);
+    padding-block: 5px;
+  }
+
+  .nivik-drawio .geEditor table.mxPopupMenu tr:is(.mxPopupMenuItemHover, :focus-visible):not([aria-disabled="true"]) {
+    background: transparent !important;
+    color: var(--nv-accent-text) !important;
+  }
+
+  .nivik-drawio .geEditor div.mxPopupMenu hr {
+    height: 1px;
+    border: 0;
+    background-color: var(--nv-line) !important;
+  }
+
+  .nivik-drawio .geEditor .geMenuShortcut {
+    color: var(--nv-ink-2);
+    font-size: 11px;
+  }
+
+  .nivik-drawio .geEditor .geInlineToolbarUi {
+    --sm-font: var(--nv-font);
+    --sm-accent: var(--nv-accent-text);
+    --sm-accent-hover: var(--nv-accent-strong);
+    --sm-accent-soft: var(--nv-accent-soft);
+    --sm-surface: var(--nv-surface-solid);
+    --sm-surface-2: var(--nv-accent-tint-soft);
+    --sm-surface-3: var(--nv-accent-tint);
+    --sm-text: var(--nv-ink);
+    --sm-text-2: var(--nv-ink-2);
+    --sm-text-3: var(--nv-muted);
+    --sm-border: var(--nv-control-border);
+    --sm-focus-color: var(--nv-accent-border);
+    --sm-danger: var(--nv-danger-strong);
+    --sm-danger-soft: var(--nv-danger-soft);
+  }
+
+  .nivik-drawio .geEditor td.mxWindowTitle {
+    color: var(--nv-ink);
+    border-bottom-color: var(--nv-line);
+    font-weight: 600;
+  }
+
+  .nivik-drawio .geEditor div.mxWindow .geActiveFormatTitle {
+    background-color: var(--nv-accent-tint);
+    color: var(--nv-accent-text);
+  }
+
+  .nivik-drawio .geEditor .geDialog .geDialogSection {
+    border-color: var(--nv-line);
+    border-radius: var(--nv-radius-m);
+    background: color-mix(in srgb, var(--nv-ink) 3%, var(--nv-surface-solid));
+  }
+
+  .nivik-drawio .geEditor :is(.geDialog, div.mxWindow) :is(button.geBtn, a.geBtn) {
+    font-family: var(--nv-font);
+    border-radius: var(--nv-radius-m);
+  }
+
+  .nivik-drawio .geEditor :is(.geDialog, div.mxWindow) .gePrimaryBtn {
+    color: color-mix(in srgb, var(--nv-accent-text) 82%, var(--nv-ink));
+    background-color: var(--nv-accent-soft);
+    border: 1px solid var(--nv-accent-border-soft);
+  }
+
+  .nivik-drawio .geEditor :is(.geDialog, div.mxWindow) .gePrimaryBtn:hover:not([disabled]) {
+    background-color: var(--nv-accent-border-soft);
+  }
+
+  .nivik-drawio .geEditor .geDialog :is(input[type="text"], input[type="number"], input:not([type]), select, textarea) {
+    border-radius: var(--nv-radius-s);
+    border-color: var(--nv-control-border);
+  }
+
+  /* Upstream paints separate focus halos for sidebar search and dialog fields. */
+  .nivik-drawio .geEditor :is(.geDialog, div.mxWindow, div.mxPopupMenu, .geShapePicker)
+    :is(input:not([type]), input[type="text"], input[type="search"], input[type="url"],
+        input[type="number"], input[type="email"], input[type="password"], textarea, select):focus {
+    border-color: var(--nv-control-border-focus) !important;
+    box-shadow: none !important;
+    outline: none;
+  }
+
+  .nivik-drawio .geEditor :is(.geDialog, div.mxWindow) select:not([multiple], [size], svg *) {
+    appearance: none;
+    border: 1px solid var(--nv-control-border);
+    border-radius: var(--nv-radius-s);
+    padding-inline-end: 24px;
+    color: var(--nv-ink);
+    background-color: var(--nv-control-bg);
+    background-image: linear-gradient(45deg, transparent 50%, var(--nv-ink-2) 50%),
+      linear-gradient(135deg, var(--nv-ink-2) 50%, transparent 50%);
+    background-position: right 11px center, right 7px center;
+    background-size: 4px 4px;
+    background-repeat: no-repeat;
+  }
+
+  .nivik-drawio .geEditor :is(.geDialogSection, .geFormatContainer, div.mxPopupMenu)
+    input[type="checkbox"]:not(.geTidyToggle *, [role="switch"], svg *) {
+    appearance: none;
+    display: inline-grid;
+    place-items: center;
+    box-sizing: border-box;
+    width: 14px;
+    height: 14px;
+    padding: 0;
+    border: 1px solid var(--nv-muted);
+    border-radius: 4px;
+    background: var(--nv-control-bg);
+    vertical-align: middle;
+    &:is(:checked, :indeterminate) {
+      border-color: var(--nv-ink-2);
+      background: var(--nv-ink-2);
+    }
+    &:is(:checked, :indeterminate)::before {
+      content: "";
+      width: 8px;
+      height: 4px;
+      box-sizing: border-box;
+      border: solid var(--nv-on-ink);
+      border-width: 0 0 1.5px 1.5px;
+      transform: translateY(-1px) rotate(-45deg);
+    }
+    &:indeterminate::before {
+      height: 0;
+      border-width: 0 0 1.5px;
+      transform: none;
+    }
+    &:disabled {
+      opacity: 0.45;
+    }
+  }
+
+  .nivik-drawio .geEditor :is(.geDialog, div.mxWindow, div.mxPopupMenu)
+    :is(select, input[type="checkbox"], input[type="radio"]):focus-visible {
+    outline: 1px solid var(--nv-ink-2);
+    outline-offset: 1px;
+  }
+
+  .nivik-drawio .geEditor .geBackground {
+    background: color-mix(in srgb, var(--nv-shadow-ink) 24%, transparent);
+  }
+
+  .nivik-drawio .geEditor :is(div.mxTooltip, .geSidebarTooltip) {
+    border-radius: var(--nv-radius-m) !important;
+    box-shadow: var(--nv-shadow-float) !important;
+  }
+}
+
+@media (max-width: 1240px) {
+  /* The host already reserves the navigation row at this breakpoint. */
+  .nivik-drawio body > .geDiagramContainer {
+    top: 54px !important;
+  }
+
+  .nivik-drawio body > .geMenubarContainer {
+    top: 4px !important;
+  }
+}
